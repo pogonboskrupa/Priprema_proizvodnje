@@ -14,6 +14,8 @@ export interface DanSihtarice {
   praznik: string | null;
   /** Vikend ili praznik */
   neradni: boolean;
+  /** Praznik na radni dan (pon–pet): nije radni dan, ali je plaćen (bez toplog obroka) i ulazi u zbir dana */
+  placenPraznik: boolean;
   /** Nedjeljom se ne upisuje (isto pravilo kao Unos rada) */
   zakljucan: boolean;
   /** Godišnji/bolovanje zajedno s drugom aktivnošću istog dana */
@@ -47,6 +49,7 @@ export function daniMjeseca(year: number, month: number, unosi: readonly UnosRad
       vikend,
       praznik: p,
       neradni: vikend || !!p,
+      placenPraznik: !!p && !vikend,
       zakljucan: weekday === 0,
       konflikt: jeKonflikt(dnevni),
       buduci: datum > danas,
@@ -122,7 +125,10 @@ export function zabranaIzmjene(
 }
 
 export interface SihtaricaRezime {
+  /** Zbir dana mjeseca (do danas): radni dani + plaćeni praznici na radni dan */
   radnihDana: number;
+  /** Dani praznika (državni na radni dan ili upisani kao "Praznik"); plaćeni su, bez toplog obroka */
+  praznikDana: number;
   popunjeno: number;
   ha: number;
   stabala: number;
@@ -134,14 +140,16 @@ export interface SihtaricaRezime {
 
 export function rezime(dani: readonly DanSihtarice[]): SihtaricaRezime {
   const r: SihtaricaRezime = {
-    radnihDana: 0, popunjeno: 0, ha: 0, stabala: 0, km: 0, konflikti: 0,
+    radnihDana: 0, praznikDana: 0, popunjeno: 0, ha: 0, stabala: 0, km: 0, konflikti: 0,
     daniPoVrsti: { DOZNAKA: 0, VLAKA: 0, TEREN: 0, KANCELARIJA: 0, GODISNJI: 0, BOLOVANJE: 0, CLAN76: 0, PLACENO: 0, PRAZNIK: 0 },
   };
   for (const d of dani) {
-    if (!d.neradni && !d.buduci) {
+    // plaćeni praznik se računa kao popunjen dan i ulazi u zbir (21 umjesto 20 u novembru 2026.)
+    if ((!d.neradni || d.placenPraznik) && !d.buduci) {
       r.radnihDana++;
-      if (d.unosi.length) r.popunjeno++;
+      if (d.unosi.length || d.placenPraznik) r.popunjeno++;
     }
+    if ((d.placenPraznik && !d.buduci) || d.unosi.some((u) => u.vrsta === "PRAZNIK")) r.praznikDana++;
     if (d.konflikt) r.konflikti++;
     for (const v of new Set(d.unosi.map((u) => u.vrsta))) r.daniPoVrsti[v]++;
     for (const u of d.unosi) {

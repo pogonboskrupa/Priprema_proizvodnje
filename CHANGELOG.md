@@ -13,6 +13,10 @@ Gdje promijeniti verziju: `lib/version.ts`, konstanta `VERSION`.
 
 ---
 
+## [1.8.6] — 2026-11-30
+
+- **Šihtarica:** državni praznik na radni dan (pon–pet) sada ulazi u zbir dana mjeseca kao plaćen dan bez toplog obroka (novembar 2026.: 21 umjesto 20). Kartica "Popunjeno" ga broji kao popunjen, rekapitulacija ima red "Praznik" (plaćen, bez toplog obroka) i zbir "Ukupno plaćenih dana", a u listi dana stoji "plaćen dan, bez toplog obroka".
+
 ## [1.8.5] — 2026-11-27
 
 - **Pomoćni radnici:** nova vrsta dana "Neopravdan" (oznaka N, tipka `n`, fuksija) uz Teren, Kancelariju, Godišnji, Bolovanje i Ostalo — u šihtarici pomoćnih radnika (Pomoćni radnici i Kalendar), matrici pregleda, spisku radnika i izvozu. Računa se kao popunjen dan.

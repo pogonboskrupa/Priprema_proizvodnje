@@ -47,6 +47,9 @@ export function DanRed({
           {dan.praznik && (
             <span className="text-xs font-medium text-rose-700 dark:text-rose-300">{dan.praznik}</span>
           )}
+          {dan.placenPraznik && !dan.buduci && (
+            <span className="text-[11px] text-gray-500 dark:text-gray-400">plaćen dan, bez toplog obroka</span>
+          )}
           {dan.konflikt && (
             <span className="text-[11px] font-semibold px-1.5 py-0.5 rounded bg-red-600 text-white" title="Godišnji ili bolovanje ne ide uz drugu aktivnost istog dana">
               ⚠ konflikt

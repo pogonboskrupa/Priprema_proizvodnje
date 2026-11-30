@@ -366,7 +366,9 @@ export default function SihtaricaPage() {
             <div className="mt-2 h-1.5 rounded-full bg-gray-100 dark:bg-gray-800 overflow-hidden">
               <div className={`h-full rounded-full ${pctPopunjeno === 100 ? "bg-green-600" : "bg-amber-500"}`} style={{ width: `${pctPopunjeno}%` }} />
             </div>
-            <div className="mt-1 text-[11px] text-gray-400">radnih dana{naTekucem ? " do danas" : ""}</div>
+            <div className="mt-1 text-[11px] text-gray-400">
+              dana{naTekucem ? " do danas" : ""}{rez.praznikDana > 0 ? ` · ${rez.praznikDana} praznik (plaćen)` : ""}
+            </div>
           </div>
           <div className="bg-white dark:bg-gray-900 p-4">
             <div className="text-[11px] uppercase tracking-wide text-gray-500 dark:text-gray-400">Doznaka</div>
@@ -445,13 +447,14 @@ export default function SihtaricaPage() {
                   </tr>
                   {/* Ostale vrste */}
                   {OSTALE.map((v) => {
-                    const d = rez.daniPoVrsti[v] ?? 0;
+                    const d = v === "PRAZNIK" ? rez.praznikDana : rez.daniPoVrsti[v] ?? 0;
                     return (
                       <tr key={v} className="border-b border-gray-50 dark:border-gray-800/50">
                         <td className="px-4 py-2.5">
                           <span className="flex items-center gap-2">
                             <span className={`w-2 h-2 rounded-full flex-shrink-0 ${VRSTA[v].dot}`} aria-hidden />
                             <span className="text-gray-600 dark:text-gray-300">{VRSTA[v].label}</span>
+                            {v === "PRAZNIK" && <span className="text-[11px] text-gray-400 dark:text-gray-500">plaćen, bez toplog obroka</span>}
                           </span>
                         </td>
                         <td className={`px-4 py-2.5 text-right tabular-nums ${numCls(d)}`}>{d || "–"}</td>
@@ -461,7 +464,7 @@ export default function SihtaricaPage() {
                   })}
                   {/* Ukupno */}
                   <tr className="bg-gray-50 dark:bg-gray-800/60">
-                    <td className="px-4 py-3 font-bold text-gray-700 dark:text-gray-200">Ukupno radnih dana</td>
+                    <td className="px-4 py-3 font-bold text-gray-700 dark:text-gray-200">Ukupno plaćenih dana</td>
                     <td className="px-4 py-3 text-right tabular-nums text-lg font-bold text-gray-900 dark:text-gray-50">{rez.popunjeno}</td>
                     <td className="px-4 py-3 text-right tabular-nums font-semibold text-gray-600 dark:text-gray-300">{rez.popunjeno * 8}</td>
                   </tr>
