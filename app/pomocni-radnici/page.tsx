@@ -7,7 +7,7 @@ import { getPomocniRadnici, getKorisnici } from "@/lib/db";
 import type { Korisnik, PomocniRadnik, VrstaPomocnog } from "@/lib/types";
 import { monthYearLabel, localDateStr } from "@/lib/format";
 import { jePrviMjesecEvidencije } from "@/lib/godine";
-import { POMOCNI, VRSTE_POMOCNI, daniUMjesecu, rezimeSihte, punoIme } from "@/lib/pomocni";
+import { POMOCNI, VRSTE_POMOCNI, daniUMjesecu, rezimeSihte, punoIme, ulogaRadnika } from "@/lib/pomocni";
 import { useSihtePomocnih } from "@/hooks/useSihtePomocnih";
 import { Icon } from "@/components/Icon";
 import { CetkaTraka, type Cetka } from "@/components/pomocni/Cetka";
@@ -157,6 +157,7 @@ export default function PomocniRadniciPage() {
       const rez = rezimeSihte(dani, kalendar, danas);
       return {
         Radnik: punoIme(r),
+        Uloga: ulogaRadnika(r),
         Projektant: projektantIme(r.projektantId) ?? "",
         ...Object.fromEntries(kalendar.map((d) => [String(d.dan), dani[String(d.dan)] ? POMOCNI[dani[String(d.dan)]].kod : ""])),
         ...Object.fromEntries(VRSTE_POMOCNI.map((v) => [POMOCNI[v].label, rez.po[v]])),

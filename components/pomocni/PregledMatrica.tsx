@@ -63,7 +63,10 @@ export function PregledMatrica({ radnici, kalendar, sihte, danas, cetka, disable
               <tr key={r.id} className="group">
                 <th scope="row" className={`${stickyCell} max-w-[8.5rem] sm:max-w-none px-3 py-1 text-left font-normal border-b border-b-gray-100 dark:border-b-gray-800 group-hover:bg-gray-50 dark:group-hover:bg-gray-800`}>
                   <button type="button" onClick={() => onOtvori(r.id)} className="block w-full text-left rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-green-600">
-                    <span className="block text-[13px] font-semibold text-gray-800 dark:text-gray-100 truncate hover:underline">{punoIme(r)}</span>
+                    <span className="block text-[13px] font-semibold text-gray-800 dark:text-gray-100 truncate hover:underline">
+                      {punoIme(r)}
+                      {r.sofer && <span className="ml-1.5 rounded px-1 py-px text-[9px] font-semibold uppercase bg-indigo-100 dark:bg-indigo-900/60 text-indigo-800 dark:text-indigo-200">Šofer</span>}
+                    </span>
                     <span className="flex items-center gap-1.5 text-[11px] text-gray-400 dark:text-gray-500 truncate">
                       {proj ?? "bez projektanta"}
                       {rez.nepopunjeno > 0 && (

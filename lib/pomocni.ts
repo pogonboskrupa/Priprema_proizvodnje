@@ -78,6 +78,9 @@ export function inicijali(ime: string, prezime: string): string {
   return ((prezime[0] ?? "") + (ime[0] ?? "")).toUpperCase() || "?";
 }
 
+/** Uloga na listi: šofer ili (zadano) pomoćni radnik */
+export const ulogaRadnika = (r: { sofer?: boolean }): string => (r.sofer ? "Šofer" : "Pomoćni radnik");
+
 export function punoIme(r: { ime: string; prezime: string }): string {
   return `${r.prezime} ${r.ime}`.trim();
 }

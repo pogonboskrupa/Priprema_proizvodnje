@@ -13,6 +13,10 @@ Gdje promijeniti verziju: `lib/version.ts`, konstanta `VERSION`.
 
 ---
 
+## [1.8.7] — 2026-12-13
+
+- **Pomoćni radnici:** izbor uloge **Šofer** ili Pomoćni radnik (zadano) pri dodavanju i uređivanju radnika; šofer ima oznaku "Šofer" u spisku, matrici pregleda i šihtarici radnika, a Excel izvoz ima kolonu "Uloga". Pretraga prepoznaje i "šofer".
+
 ## [1.8.6] — 2026-11-30
 
 - **Šihtarica:** državni praznik na radni dan (pon–pet) sada ulazi u zbir dana mjeseca kao plaćen dan bez toplog obroka (novembar 2026.: 21 umjesto 20). Kartica "Popunjeno" ga broji kao popunjen, rekapitulacija ima red "Praznik" (plaćen, bez toplog obroka) i zbir "Ukupno plaćenih dana", a u listi dana stoji "plaćen dan, bez toplog obroka".

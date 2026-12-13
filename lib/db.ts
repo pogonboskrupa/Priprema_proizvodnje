@@ -1395,7 +1395,7 @@ export async function getPomocniRadnici(): Promise<PomocniRadnik[]> {
 }
 
 export async function createPomocniRadnik(
-  data: Pick<PomocniRadnik, 'ime' | 'prezime'> & { aktivan?: boolean; projektantId?: string | null }
+  data: Pick<PomocniRadnik, 'ime' | 'prezime'> & { aktivan?: boolean; projektantId?: string | null; sofer?: boolean }
 ): Promise<PomocniRadnik> {
   const sumarijaId = aktivniOpseg();
   const raw = await create('pomocniRadnici', { ...data, aktivan: data.aktivan ?? true, ...(sumarijaId && { sumarijaId }) } as Record<string, unknown>);
@@ -1404,7 +1404,7 @@ export async function createPomocniRadnik(
 
 export async function updatePomocniRadnik(
   id: string,
-  data: Partial<Pick<PomocniRadnik, 'ime' | 'prezime' | 'aktivan' | 'projektantId'>>
+  data: Partial<Pick<PomocniRadnik, 'ime' | 'prezime' | 'aktivan' | 'projektantId' | 'sofer'>>
 ): Promise<void> {
   await update('pomocniRadnici', id, data as Record<string, unknown>);
 }

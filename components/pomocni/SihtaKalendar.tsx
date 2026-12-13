@@ -41,7 +41,10 @@ export function SihtaKalendar({ radnik, radnici, kalendar, dani, danas, cetka, d
           {inicijali(radnik.ime, radnik.prezime)}
         </span>
         <div className="mr-auto min-w-0">
-          <h2 className="text-lg font-bold text-gray-800 dark:text-gray-100 truncate">{punoIme(radnik)}</h2>
+          <h2 className="text-lg font-bold text-gray-800 dark:text-gray-100 truncate">
+            {punoIme(radnik)}
+            {radnik.sofer && <span className="ml-2 align-middle rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide bg-indigo-100 dark:bg-indigo-900/60 text-indigo-800 dark:text-indigo-200">Šofer</span>}
+          </h2>
           <p className="text-sm text-gray-500 dark:text-gray-400 truncate">{projektant ? `Radi s: ${projektant}` : "Bez projektanta"}</p>
         </div>
         <div className="flex items-center gap-1">

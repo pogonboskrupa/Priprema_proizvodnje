@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import { createPomocniRadnik, updatePomocniRadnik } from "@/lib/db";
 import { useAuth } from "@/context/AuthContext";
 import type { Korisnik, PomocniRadnik } from "@/lib/types";
-import { POMOCNI, rezimeSihte, inicijali, punoIme, type DaniSihte, type DanMjeseca } from "@/lib/pomocni";
+import { POMOCNI, rezimeSihte, inicijali, punoIme, ulogaRadnika, type DaniSihte, type DanMjeseca } from "@/lib/pomocni";
 import { Icon } from "@/components/Icon";
 import { ConfirmModal } from "@/components/ConfirmModal";
 
@@ -27,8 +27,8 @@ export function Evidencija({ radnici, projektanti, sihte, kalendar, danas, onRef
   const { sumarijaId } = useAuth();
   const [q, setQ] = useState("");
   const [showAdd, setShowAdd] = useState(false);
-  const [novi, setNovi] = useState({ ime: "", prezime: "", projektantId: "" });
-  const [edit, setEdit] = useState<{ id: string; ime: string; prezime: string } | null>(null);
+  const [novi, setNovi] = useState({ ime: "", prezime: "", projektantId: "", sofer: false });
+  const [edit, setEdit] = useState<{ id: string; ime: string; prezime: string; sofer: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   const [showArhiv, setShowArhiv] = useState(false);
   const [confirm, setConfirm] = useState<PomocniRadnik | null>(null);
@@ -40,7 +40,7 @@ export function Evidencija({ radnici, projektanti, sihte, kalendar, danas, onRef
   const filtrirani = aktivni.filter((r) => {
     const t = q.trim().toLowerCase();
     if (!t) return true;
-    return punoIme(r).toLowerCase().includes(t) || (projMap.get(r.projektantId ?? "") ?? "").toLowerCase().includes(t);
+    return punoIme(r).toLowerCase().includes(t) || ulogaRadnika(r).toLowerCase().includes(t) || (projMap.get(r.projektantId ?? "") ?? "").toLowerCase().includes(t);
   });
 
   // Grupisano po projektantu; bez projektanta na kraju
@@ -81,16 +81,16 @@ export function Evidencija({ radnici, projektanti, sihte, kalendar, danas, onRef
     // pomoćni radnici su zasebni po šumariji; Šef sektora mora izabrati jednu
     if (sumarijaId === null) { toast("Izaberi šumariju u traci iznad prije dodavanja radnika.", true); return; }
     run(async () => {
-      await createPomocniRadnik({ ime, prezime, projektantId: novi.projektantId || null });
-      setNovi({ ime: "", prezime: "", projektantId: novi.projektantId });
-    }, `Dodan: ${prezime} ${ime}`);
+      await createPomocniRadnik({ ime, prezime, projektantId: novi.projektantId || null, sofer: novi.sofer });
+      setNovi({ ime: "", prezime: "", projektantId: novi.projektantId, sofer: novi.sofer });
+    }, `${novi.sofer ? "Šofer dodan" : "Dodan"}: ${prezime} ${ime}`);
   };
 
   const sacuvajIme = () => {
     if (!edit) return;
     const ime = edit.ime.trim(), prezime = edit.prezime.trim();
     if (!ime || !prezime) return;
-    run(async () => { await updatePomocniRadnik(edit.id, { ime, prezime }); setEdit(null); }, "Ime sačuvano");
+    run(async () => { await updatePomocniRadnik(edit.id, { ime, prezime, sofer: edit.sofer }); setEdit(null); }, "Promjena sačuvana");
   };
 
   return (
@@ -113,7 +113,7 @@ export function Evidencija({ radnici, projektanti, sihte, kalendar, danas, onRef
 
       {showAdd && (
         <form onSubmit={(e) => { e.preventDefault(); dodaj(); }}
-          className="rounded-xl border border-green-200 dark:border-green-900 bg-green-50/60 dark:bg-green-950/20 p-4 grid gap-3 sm:grid-cols-[1fr_1fr_1fr_auto] sm:items-end">
+          className="rounded-xl border border-green-200 dark:border-green-900 bg-green-50/60 dark:bg-green-950/20 p-4 grid gap-3 sm:grid-cols-[1fr_1fr_10rem_1fr_auto] sm:items-end">
           <label className="grid gap-1 text-xs font-medium text-gray-600 dark:text-gray-300">
             Prezime
             <input id="novi-prezime" autoFocus value={novi.prezime} onChange={(e) => setNovi({ ...novi, prezime: e.target.value })} className={input} />
@@ -121,6 +121,13 @@ export function Evidencija({ radnici, projektanti, sihte, kalendar, danas, onRef
           <label className="grid gap-1 text-xs font-medium text-gray-600 dark:text-gray-300">
             Ime
             <input id="novi-ime" value={novi.ime} onChange={(e) => setNovi({ ...novi, ime: e.target.value })} className={input} />
+          </label>
+          <label className="grid gap-1 text-xs font-medium text-gray-600 dark:text-gray-300">
+            Uloga
+            <select id="novi-uloga" value={novi.sofer ? "sofer" : "pomocni"} onChange={(e) => setNovi({ ...novi, sofer: e.target.value === "sofer" })} className={input}>
+              <option value="pomocni">Pomoćni radnik</option>
+              <option value="sofer">Šofer</option>
+            </select>
           </label>
           <label className="grid gap-1 text-xs font-medium text-gray-600 dark:text-gray-300">
             Radi s projektantom
@@ -168,6 +175,10 @@ export function Evidencija({ radnici, projektanti, sihte, kalendar, danas, onRef
                         <form onSubmit={(e) => { e.preventDefault(); sacuvajIme(); }} className="flex flex-wrap items-center gap-2 flex-1 min-w-[14rem]">
                           <input id={`edit-prezime-${r.id}`} autoFocus aria-label="Prezime" value={edit.prezime} onChange={(e) => setEdit({ ...edit, prezime: e.target.value })} className={`${input} w-32 py-1.5`} />
                           <input id={`edit-ime-${r.id}`} aria-label="Ime" value={edit.ime} onChange={(e) => setEdit({ ...edit, ime: e.target.value })} className={`${input} w-28 py-1.5`} />
+                          <select id={`edit-uloga-${r.id}`} aria-label="Uloga" value={edit.sofer ? "sofer" : "pomocni"} onChange={(e) => setEdit({ ...edit, sofer: e.target.value === "sofer" })} className={`${input} py-1.5 text-xs`}>
+                            <option value="pomocni">Pomoćni radnik</option>
+                            <option value="sofer">Šofer</option>
+                          </select>
                           <button type="submit" disabled={busy} className="px-3 py-1.5 rounded-lg bg-green-700 text-white text-xs font-medium hover:bg-green-800 disabled:opacity-40">Sačuvaj</button>
                           <button type="button" onClick={() => setEdit(null)} className={btnGhost}>Otkaži</button>
                         </form>
@@ -176,6 +187,7 @@ export function Evidencija({ radnici, projektanti, sihte, kalendar, danas, onRef
                           <button type="button" onClick={() => onOtvori(r.id)} className="text-sm font-semibold text-gray-800 dark:text-gray-100 hover:underline text-left">
                             {punoIme(r)}
                           </button>
+                          {r.sofer && <span className="ml-2 align-middle rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide bg-indigo-100 dark:bg-indigo-900/60 text-indigo-800 dark:text-indigo-200">Šofer</span>}
                           <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] tabular-nums">
                             <span className={`px-1.5 py-0.5 rounded ${POMOCNI.TEREN.badge}`}>Teren {rez.po.TEREN}</span>
                             {rez.po.KANCELARIJA > 0 && <span className={`px-1.5 py-0.5 rounded ${POMOCNI.KANCELARIJA.badge}`}>Kanc. {rez.po.KANCELARIJA}</span>}
@@ -195,7 +207,7 @@ export function Evidencija({ radnici, projektanti, sihte, kalendar, danas, onRef
 
                       <div className="flex items-center gap-0.5 -ml-2.5 sm:ml-0">
                         <button type="button" className={btnGhost} onClick={() => onOtvori(r.id)}>Šihtarica</button>
-                        {!editing && <button type="button" className={btnGhost} onClick={() => setEdit({ id: r.id, ime: r.ime, prezime: r.prezime })}>Uredi</button>}
+                        {!editing && <button type="button" className={btnGhost} onClick={() => setEdit({ id: r.id, ime: r.ime, prezime: r.prezime, sofer: !!r.sofer })}>Uredi</button>}
                         <button type="button" onClick={() => setConfirm(r)}
                           className="px-2.5 py-1.5 rounded-lg text-xs font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors">
                           Arhiviraj
