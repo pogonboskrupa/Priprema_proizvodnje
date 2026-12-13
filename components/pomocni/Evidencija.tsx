@@ -21,6 +21,8 @@ interface Props {
 const input = "border border-gray-300 dark:border-gray-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-green-600";
 const btnGhost = "px-2.5 py-1.5 rounded-lg text-xs font-medium text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors";
 
+const SOFERI = "__soferi";
+
 function imeProjektanta(k: Korisnik) { return k.fullName || k.ime; }
 
 export function Evidencija({ radnici, projektanti, sihte, kalendar, danas, onRefresh, onOtvori, toast }: Props) {
@@ -46,13 +48,16 @@ export function Evidencija({ radnici, projektanti, sihte, kalendar, danas, onRef
   // Grupisano po projektantu; bez projektanta na kraju
   const grupe = (() => {
     const m = new Map<string, PomocniRadnik[]>();
-    for (const r of filtrirani) {
+    for (const r of filtrirani.filter((x) => !x.sofer)) {
       const key = r.projektantId && projMap.has(r.projektantId) ? r.projektantId : "";
       m.set(key, [...(m.get(key) ?? []), r]);
     }
-    return [...m.entries()]
+    const poProjektantu = [...m.entries()]
       .map(([id, rs]) => ({ id, naziv: id ? projMap.get(id)! : "Bez projektanta", radnici: rs }))
       .sort((a, b) => (a.id ? 0 : 1) - (b.id ? 0 : 1) || a.naziv.localeCompare(b.naziv));
+    // šoferi ne rade s projektantom: zasebna grupa na kraju
+    const soferi = filtrirani.filter((x) => x.sofer);
+    return soferi.length ? [...poProjektantu, { id: SOFERI, naziv: "Šoferi", radnici: soferi }] : poProjektantu;
   })();
 
   // greška osvježavanja nije greška upisa — inače bi ponovni pokušaj dodao radnika dvaput
@@ -81,7 +86,7 @@ export function Evidencija({ radnici, projektanti, sihte, kalendar, danas, onRef
     // pomoćni radnici su zasebni po šumariji; Šef sektora mora izabrati jednu
     if (sumarijaId === null) { toast("Izaberi šumariju u traci iznad prije dodavanja radnika.", true); return; }
     run(async () => {
-      await createPomocniRadnik({ ime, prezime, projektantId: novi.projektantId || null, sofer: novi.sofer });
+      await createPomocniRadnik({ ime, prezime, projektantId: novi.sofer ? null : novi.projektantId || null, sofer: novi.sofer });
       setNovi({ ime: "", prezime: "", projektantId: novi.projektantId, sofer: novi.sofer });
     }, `${novi.sofer ? "Šofer dodan" : "Dodan"}: ${prezime} ${ime}`);
   };
@@ -90,7 +95,7 @@ export function Evidencija({ radnici, projektanti, sihte, kalendar, danas, onRef
     if (!edit) return;
     const ime = edit.ime.trim(), prezime = edit.prezime.trim();
     if (!ime || !prezime) return;
-    run(async () => { await updatePomocniRadnik(edit.id, { ime, prezime, sofer: edit.sofer }); setEdit(null); }, "Promjena sačuvana");
+    run(async () => { await updatePomocniRadnik(edit.id, { ime, prezime, sofer: edit.sofer, ...(edit.sofer && { projektantId: null }) }); setEdit(null); }, "Promjena sačuvana");
   };
 
   return (
@@ -129,13 +134,15 @@ export function Evidencija({ radnici, projektanti, sihte, kalendar, danas, onRef
               <option value="sofer">Šofer</option>
             </select>
           </label>
-          <label className="grid gap-1 text-xs font-medium text-gray-600 dark:text-gray-300">
-            Radi s projektantom
-            <select id="novi-projektant" value={novi.projektantId} onChange={(e) => setNovi({ ...novi, projektantId: e.target.value })} className={input}>
-              <option value="">— bez projektanta —</option>
-              {projektanti.map((k) => <option key={k.id} value={k.id}>{imeProjektanta(k)}</option>)}
-            </select>
-          </label>
+          {novi.sofer ? <div aria-hidden className="hidden sm:block" /> : (
+            <label className="grid gap-1 text-xs font-medium text-gray-600 dark:text-gray-300">
+              Radi s projektantom
+              <select id="novi-projektant" value={novi.projektantId} onChange={(e) => setNovi({ ...novi, projektantId: e.target.value })} className={input}>
+                <option value="">— bez projektanta —</option>
+                {projektanti.map((k) => <option key={k.id} value={k.id}>{imeProjektanta(k)}</option>)}
+              </select>
+            </label>
+          )}
           <button type="submit" disabled={busy || !novi.ime.trim() || !novi.prezime.trim()}
             className="px-4 py-2 rounded-lg bg-green-700 text-white text-sm font-medium hover:bg-green-800 disabled:opacity-40 transition-colors">
             {busy ? "Čuvam…" : "Dodaj"}
@@ -198,12 +205,14 @@ export function Evidencija({ radnici, projektanti, sihte, kalendar, danas, onRef
                         </div>
                       )}
 
-                      <select id={`projektant-${r.id}`} aria-label={`Projektant za ${punoIme(r)}`} value={r.projektantId ?? ""} disabled={busy}
-                        onChange={(e) => run(() => updatePomocniRadnik(r.id, { projektantId: e.target.value || null }), "Projektant promijenjen")}
-                        className={`${input} py-1.5 text-xs max-w-[12rem]`}>
-                        <option value="">— bez projektanta —</option>
-                        {projektanti.map((k) => <option key={k.id} value={k.id}>{imeProjektanta(k)}</option>)}
-                      </select>
+                      {!r.sofer && (
+                        <select id={`projektant-${r.id}`} aria-label={`Projektant za ${punoIme(r)}`} value={r.projektantId ?? ""} disabled={busy}
+                          onChange={(e) => run(() => updatePomocniRadnik(r.id, { projektantId: e.target.value || null }), "Projektant promijenjen")}
+                          className={`${input} py-1.5 text-xs max-w-[12rem]`}>
+                          <option value="">— bez projektanta —</option>
+                          {projektanti.map((k) => <option key={k.id} value={k.id}>{imeProjektanta(k)}</option>)}
+                        </select>
+                      )}
 
                       <div className="flex items-center gap-0.5 -ml-2.5 sm:ml-0">
                         <button type="button" className={btnGhost} onClick={() => onOtvori(r.id)}>Šihtarica</button>

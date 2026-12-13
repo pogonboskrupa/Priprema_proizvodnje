@@ -468,7 +468,7 @@ export default function KalendarPage() {
   const showWorkerName  = !isWorker && !selectedWorkerId;
 
   // ── Pomoćni radnici computed ────────────────────────────────────────────
-  const aktivniPm = useMemo(() => radnici.filter((r) => r.aktivan), [radnici]);
+  const aktivniPm = useMemo(() => radnici.filter((r) => r.aktivan).sort((a, b) => Number(!!a.sofer) - Number(!!b.sofer)), [radnici]);
   const projMapPm = useMemo(() => new Map(workers.map((k) => [k.id, k.fullName || k.ime])), [workers]);
   const projektantImePm = useCallback((id: string | null | undefined) => (id ? projMapPm.get(id) ?? null : null), [projMapPm]);
   const projektantiPm = useMemo(() => workers.filter((k) => !k.arhiviran), [workers]);

@@ -13,6 +13,11 @@ Gdje promijeniti verziju: `lib/version.ts`, konstanta `VERSION`.
 
 ---
 
+## [1.8.8] — 2026-12-13
+
+- **Šoferi posebno:** u Pomoćni radnici → Radnici šoferi su zasebna grupa "Šoferi" na kraju liste; u matrici pregleda su iza razdvajajućeg reda "Šoferi", a u šihtarici radnika iza pomoćnih radnika (zasebna grupa u izboru).
+- **Bez projektanta za šofera:** pri dodavanju šofera nema izbora "Radi s projektantom", u spisku nema izbora projektanta uz šofera, a pri prebacivanju radnika u šofera veza s projektantom se briše.
+
 ## [1.8.7] — 2026-12-13
 
 - **Pomoćni radnici:** izbor uloge **Šofer** ili Pomoćni radnik (zadano) pri dodavanju i uređivanju radnika; šofer ima oznaku "Šofer" u spisku, matrici pregleda i šihtarici radnika, a Excel izvoz ima kolonu "Uloga". Pretraga prepoznaje i "šofer".

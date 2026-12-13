@@ -45,13 +45,18 @@ export function SihtaKalendar({ radnik, radnici, kalendar, dani, danas, cetka, d
             {punoIme(radnik)}
             {radnik.sofer && <span className="ml-2 align-middle rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide bg-indigo-100 dark:bg-indigo-900/60 text-indigo-800 dark:text-indigo-200">Šofer</span>}
           </h2>
-          <p className="text-sm text-gray-500 dark:text-gray-400 truncate">{projektant ? `Radi s: ${projektant}` : "Bez projektanta"}</p>
+          <p className="text-sm text-gray-500 dark:text-gray-400 truncate">{radnik.sofer ? "Šofer" : projektant ? `Radi s: ${projektant}` : "Bez projektanta"}</p>
         </div>
         <div className="flex items-center gap-1">
           <button type="button" className={btnNav} disabled={idx <= 0} onClick={() => onOdaberi(radnici[idx - 1].id)} aria-label="Prethodni radnik">‹</button>
           <select id="pomocni-radnik" value={radnik.id} onChange={(e) => onOdaberi(e.target.value)} aria-label="Radnik"
             className="border border-gray-300 dark:border-gray-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 max-w-[13rem]">
-            {radnici.map((r) => <option key={r.id} value={r.id}>{punoIme(r)}</option>)}
+            {radnici.some((r) => r.sofer) ? (
+              <>
+                <optgroup label="Pomoćni radnici">{radnici.filter((r) => !r.sofer).map((r) => <option key={r.id} value={r.id}>{punoIme(r)}</option>)}</optgroup>
+                <optgroup label="Šoferi">{radnici.filter((r) => r.sofer).map((r) => <option key={r.id} value={r.id}>{punoIme(r)}</option>)}</optgroup>
+              </>
+            ) : radnici.map((r) => <option key={r.id} value={r.id}>{punoIme(r)}</option>)}
           </select>
           <button type="button" className={btnNav} disabled={idx < 0 || idx >= radnici.length - 1} onClick={() => onOdaberi(radnici[idx + 1].id)} aria-label="Sljedeći radnik">›</button>
         </div>

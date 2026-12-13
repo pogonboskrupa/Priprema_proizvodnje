@@ -100,7 +100,8 @@ export default function PomocniRadniciPage() {
     return () => window.removeEventListener("keydown", onKey);
   }, [view]);
 
-  const aktivni = useMemo(() => radnici.filter((r) => r.aktivan), [radnici]);
+  // šoferi se vode zasebno, na kraju liste
+  const aktivni = useMemo(() => radnici.filter((r) => r.aktivan).sort((a, b) => Number(!!a.sofer) - Number(!!b.sofer)), [radnici]);
   const projektanti = useMemo(() => korisnici.filter((k) => !k.arhiviran && jeProjektant(k)), [korisnici]);
   const projMap = useMemo(() => new Map(korisnici.map((k) => [k.id, k.fullName || k.ime])), [korisnici]);
   const projektantIme = useCallback((id: string | null | undefined) => (id ? projMap.get(id) ?? null : null), [projMap]);

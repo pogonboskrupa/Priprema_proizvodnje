@@ -1,4 +1,5 @@
 "use client";
+import { Fragment } from "react";
 import type { PomocniRadnik, VrstaPomocnog } from "@/lib/types";
 import { POMOCNI, VRSTE_POMOCNI, rezimeSihte, punoIme, type DaniSihte, type DanMjeseca } from "@/lib/pomocni";
 import { useCetkaPotez, type Cetka } from "./Cetka";
@@ -55,12 +56,22 @@ export function PregledMatrica({ radnici, kalendar, sihte, danas, cetka, disable
           </tr>
         </thead>
         <tbody>
-          {radnici.map((r) => {
+          {[...radnici.filter((r) => !r.sofer), ...radnici.filter((r) => r.sofer)].map((r, i, svi) => {
             const dani = sihte[r.id] ?? {};
             const rez = rezimeSihte(dani, kalendar, danas);
             const proj = projektantIme(r.projektantId);
+            const prviSofer = !!r.sofer && (i === 0 || !svi[i - 1].sofer);
             return (
-              <tr key={r.id} className="group">
+              <Fragment key={r.id}>
+              {prviSofer && (
+                <tr aria-hidden>
+                  <th scope="rowgroup" colSpan={kalendar.length + VRSTE_POMOCNI.length + 2}
+                    className="sticky left-0 bg-gray-50 dark:bg-gray-800 px-3 py-1 text-left text-[10px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400 border-y border-gray-200 dark:border-gray-700">
+                    Šoferi
+                  </th>
+                </tr>
+              )}
+              <tr className="group">
                 <th scope="row" className={`${stickyCell} max-w-[8.5rem] sm:max-w-none px-3 py-1 text-left font-normal border-b border-b-gray-100 dark:border-b-gray-800 group-hover:bg-gray-50 dark:group-hover:bg-gray-800`}>
                   <button type="button" onClick={() => onOtvori(r.id)} className="block w-full text-left rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-green-600">
                     <span className="block text-[13px] font-semibold text-gray-800 dark:text-gray-100 truncate hover:underline">
@@ -68,7 +79,7 @@ export function PregledMatrica({ radnici, kalendar, sihte, danas, cetka, disable
                       {r.sofer && <span className="ml-1.5 rounded px-1 py-px text-[9px] font-semibold uppercase bg-indigo-100 dark:bg-indigo-900/60 text-indigo-800 dark:text-indigo-200">Šofer</span>}
                     </span>
                     <span className="flex items-center gap-1.5 text-[11px] text-gray-400 dark:text-gray-500 truncate">
-                      {proj ?? "bez projektanta"}
+                      {r.sofer ? "šofer" : proj ?? "bez projektanta"}
                       {rez.nepopunjeno > 0 && (
                         <span className="text-amber-600 dark:text-amber-400 font-medium" title="Radni dani bez upisa">· {rez.nepopunjeno} praznih</span>
                       )}
@@ -104,6 +115,7 @@ export function PregledMatrica({ radnici, kalendar, sihte, danas, cetka, disable
                   {rez.ukupno || "–"}
                 </td>
               </tr>
+              </Fragment>
             );
           })}
         </tbody>
