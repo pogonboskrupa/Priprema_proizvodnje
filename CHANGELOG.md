@@ -13,6 +13,16 @@ Gdje promijeniti verziju: `lib/version.ts`, konstanta `VERSION`.
 
 ---
 
+## [1.9.0] — 2026-12-21
+
+### Novo
+- **Postavke → Editor (Šef sektora):** uređivanje izgleda aplikacije s pregledom uživo
+  - **Gornja traka:** podloga, boja slova, oznaka aktivne stranice, neprozirnost podloge
+  - **Donja traka (mobitel):** podloga, boja neaktivnih i aktivne stavke, neprozirnost
+  - **Dugmad:** boja, boja slova, neprozirnost, oblik (oštri / blago zaobljeno / zaobljeno / pilula) i dizajn (puna boja / samo obrub / blaga podloga)
+  - **Po profilima:** Svi korisnici, Šef sektora, Vodeći projektanti, Projektanti, Operateri, Šihteri ili pojedinačni korisnik; prednost ima najuži profil (korisnik → operater/šihter → uloga → svi)
+  - Promjena se odmah primjenjuje kod svih otvorenih aplikacija; bez sačuvanog izgleda aplikacija ostaje kakva je bila
+
 ## [1.8.9] — 2026-12-21
 
 - **Šihtarica (pojedinačni korisnici):** tabovi **Moja sedmica** i **Moj mjesec** (sedmični i mjesečni izvještaj o radu: stabala, hektara, vlake km, radni dani po danima/kategorijama; Word i štampa). Do sada su ih imali samo admin, šihter i korisnici s pravom "Izvještaji svih". Pojedinac vidi isključivo svoj red — tuđi unosi se za njega ne učitavaju.

@@ -27,6 +27,7 @@ import { localDateStr, cmpOdjel } from './format';
 import { ODSUSTVA } from './vrste';
 import { agregirajPoSumarijama, type RedSumarije, type UnosZaZbir } from './po-sumarijama';
 import { saZadanim, zadanePostavke, ZADANE_POSTAVKE, type IzvjestajPostavke } from './izvjestaj-postavke';
+import { ocistiTeme, type Tema, type Teme } from './izgled';
 import { jeZakljucan, jeAdminSesija, ZakljucanMjesecError, type ZakljucanoDo } from './zakljucavanje';
 import { aktivniOpseg, uOpsegu, sumarijaOd, jeProjektant, postavkeDocId, DEFAULT_SUMARIJA_ID, DEFAULT_SUMARIJA_NAZIV, type Sumarija } from './sumarija';
 
@@ -385,6 +386,32 @@ export function pratiIzvjestajPostavke(cb: (p: IzvjestajPostavke) => void): () =
       () => { /* bez mreže ostaju zadnje poznate postavke */ });
   });
   return () => { stopped = true; unsub?.(); };
+}
+
+// ── Izgled (Postavke → Editor) ────────────────────────────────────────────────
+// Jedan dokument za cijelu aplikaciju; ključ mape je profil (vidi lib/izgled.ts)
+
+const IZGLED_DOC = 'izgled';
+
+/** Uživo: promjena u editoru odmah se primjenjuje kod svih otvorenih aplikacija */
+export function pratiIzgled(cb: (teme: Teme) => void): () => void {
+  let unsub: (() => void) | null = null;
+  let stopped = false;
+  authReady().then(() => {
+    if (stopped) return;
+    unsub = onSnapshot(doc(db, 'postavke', IZGLED_DOC),
+      (s) => cb(ocistiTeme(s.data()?.teme)),
+      () => { /* bez mreže ostaje zadnja poznata tema */ });
+  });
+  return () => { stopped = true; unsub?.(); };
+}
+
+export async function sacuvajTemu(kljuc: string, tema: Tema): Promise<void> {
+  await setDocById('postavke', IZGLED_DOC, { teme: { [kljuc]: tema } }, { merge: true });
+}
+
+export async function ukloniTemu(kljuc: string): Promise<void> {
+  await setDocById('postavke', IZGLED_DOC, { teme: { [kljuc]: deleteField() } }, { merge: true });
 }
 
 export async function setIzvjestajPostavke(p: IzvjestajPostavke): Promise<void> {

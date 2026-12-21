@@ -13,6 +13,7 @@ import { SumarijePostavke } from "@/components/SumarijePostavke";
 import { DodajProjektante } from "@/components/DodajProjektante";
 import { PinSpisak, type PinRed } from "@/components/PinSpisak";
 import { UrediKorisnika } from "@/components/UrediKorisnika";
+import { EditorIzgleda } from "@/components/EditorIzgleda";
 import { ZadnjePrijave } from "@/components/ZadnjePrijave";
 import { AplikacijaKartica } from "@/components/AplikacijaKartica";
 import { useSumarije } from "@/hooks/useSumarije";
@@ -21,7 +22,7 @@ import { vrsta as vrstaStyle } from "@/lib/vrste";
 import { localDateStr, fmtLastOnline } from "@/lib/format";
 import { useUnosiRefresh } from "@/hooks/useUnosiRefresh";
 import { danAktivnosti, grupisiPoDanuAktivnosti, jeIzmijenjen, podijeliUnose, type DioUnosa } from "@/lib/zadnji-unosi";
-type Tab = "profil" | "korisnici" | "izvjestaji" | "zakljucavanje" | "unosi" | "sumarije" | "prijave";
+type Tab = "profil" | "korisnici" | "izvjestaji" | "zakljucavanje" | "unosi" | "sumarije" | "prijave" | "editor";
 
 const DANI = ["Nedjelja", "Ponedjeljak", "Utorak", "Srijeda", "Četvrtak", "Petak", "Subota"];
 
@@ -258,7 +259,7 @@ export default function PostavkePage() {
   const tabs: { id: Tab; label: string }[] = [
     { id: "profil", label: "Profil" },
     ...(isAdmin ? [{ id: "korisnici" as Tab, label: "Korisnici" }, { id: "izvjestaji" as Tab, label: "Izvještaji" }, { id: "zakljucavanje" as Tab, label: "Zaključavanje" }] : []),
-    ...(isSuper ? [{ id: "sumarije" as Tab, label: "Šumarije" }] : []),
+    ...(isSuper ? [{ id: "sumarije" as Tab, label: "Šumarije" }, { id: "editor" as Tab, label: "Editor" }] : []),
     ...(canSeeUnosi ? [{ id: "unosi" as Tab, label: "Zadnji unosi" }] : []),
     ...(vidiPrijave ? [{ id: "prijave" as Tab, label: "Zadnje prijave" }] : []),
   ];
@@ -588,6 +589,7 @@ export default function PostavkePage() {
       {tab === "izvjestaji" && isAdmin && !treba && <IzvjestajPostavkeForma />}
       {tab === "zakljucavanje" && isAdmin && !treba && <ZakljucavanjeMjeseci korisnikId={session.userId} />}
       {tab === "prijave" && vidiPrijave && <ZadnjePrijave />}
+      {tab === "editor" && isSuper && <EditorIzgleda toast={toast} />}
       {tab === "sumarije" && isSuper && <SumarijePostavke onPin={setPinNotice} toast={toast} onResetPin={resetPin} onArhiviraj={handleArhiviraj} onVrati={vratiIzArhive} onUredi={setUredi} verzija={sumTick} />}
 
       {/* ── TAB: Zadnji unosi ───────────────────────────────────── */}

@@ -5,6 +5,7 @@ import Nav from "@/components/Nav";
 import InstallBanner from "@/components/InstallBanner";
 import OfflineBanner from "@/components/OfflineBanner";
 import { AuthProvider } from "@/context/AuthContext";
+import TemaIzgleda from "@/components/TemaIzgleda";
 
 const geist = Geist({ subsets: ["latin"] });
 const libreBaskerville = Libre_Baskerville({ subsets: ["latin"], weight: ["400", "700"], variable: "--font-baskerville" });
@@ -34,6 +35,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body className={`${geist.className} ${libreBaskerville.variable} min-h-screen`}>
         <AuthProvider>
+          <TemaIzgleda />
           <Nav />
           <main className="max-w-[1400px] mx-auto px-4 pt-6 pb-[calc(6rem+env(safe-area-inset-bottom,0px))] md:pb-10">{children}</main>
           <InstallBanner />

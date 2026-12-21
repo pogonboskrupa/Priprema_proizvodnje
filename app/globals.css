@@ -71,6 +71,47 @@ body {
   box-shadow: var(--card-shadow);
 }
 
+/* ── Tema iz Postavke → Editor ─────────────────────────────────────────────────
+   Vrijedi samo ispod [data-tema] (korijen aplikacije ili pregled u editoru); bez teme ostaje izgled iz klasa.
+   Pravila nisu u @layer, pa pobjeđuju Tailwind klase iste namjene. */
+[data-tema] .tema-gornja {
+  background-color: var(--t-g-bg);
+  color: var(--t-g-tekst);
+  backdrop-filter: blur(10px);
+}
+[data-tema] .tema-gornja-pod { background-color: var(--t-g-pod); }
+[data-tema] .tema-gornja-link {
+  color: color-mix(in srgb, var(--t-g-tekst) 78%, transparent);
+  border-radius: var(--t-b-radius);
+  box-shadow: none;
+}
+[data-tema] .tema-gornja-link:hover {
+  color: var(--t-g-tekst);
+  background-color: color-mix(in srgb, var(--t-g-tekst) 10%, transparent);
+}
+[data-tema] .tema-gornja-link:is([aria-current="page"], [data-on="true"]) {
+  color: var(--t-g-tekst);
+  background-color: color-mix(in srgb, var(--t-g-akt) 20%, transparent);
+  box-shadow: inset 0 -2px 0 0 var(--t-g-akt);
+}
+[data-tema] .tema-donja {
+  background-color: var(--t-d-bg);
+  border-color: color-mix(in srgb, var(--t-d-tekst) 22%, transparent);
+}
+[data-tema] .tema-donja-celija { color: var(--t-d-tekst); }
+[data-tema] .tema-donja-celija:is([aria-current="page"], [data-on="true"]) { color: var(--t-d-akt); }
+[data-tema] .tema-donja-indikator { background-color: var(--t-d-akt); }
+
+/* Glavna dugmad aplikacije su zelena (bg-green-700/600); sekundarna imaju sivi obrub */
+[data-tema] :is(button, a):is(.bg-green-700, .bg-green-600) {
+  background-color: var(--t-b-fill);
+  color: var(--t-b-boja);
+  box-shadow: var(--t-b-ring);
+  border-radius: var(--t-b-radius);
+}
+[data-tema] :is(button, a):is(.bg-green-700, .bg-green-600):hover:not(:disabled) { filter: brightness(0.92); }
+[data-tema] :is(button, a).border-gray-300 { border-radius: var(--t-b-radius); }
+
 /* Štampa: browser zaglavlje/podnožje (naslov, datum, link stranice, broj strane) ispisuje se
    u margini papira — bez margine nema ni njih. Marginu od 10 mm daje sadržaj; "clone" je
    ponavlja i na svakoj sljedećoj strani. */

@@ -227,7 +227,7 @@ function TopLink({ item, path }: { item: NavItem; path: string }) {
     <Link
       href={item.href}
       aria-current={active ? "page" : undefined}
-      className={`px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap flex-shrink-0 ${
+      className={`tema-gornja-link px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap flex-shrink-0 ${
         active ? "bg-white/15 text-white font-semibold shadow-[inset_0_-2px_0_0_rgba(255,255,255,0.7)]" : "hover:bg-white/10 text-white/75 hover:text-white"
       }`}
     >
@@ -253,8 +253,8 @@ function TopMore({ items, path }: { items: NavItem[]; path: string }) {
 
   return (
     <div ref={ref} className="relative flex-shrink-0">
-      <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open}
-        className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors ${
+      <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} data-on={active || open}
+        className={`tema-gornja-link flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors ${
           active || open ? "bg-white/15 text-white font-semibold" : "hover:bg-white/10 text-white/75 hover:text-white"
         }`}>
         Više
@@ -293,10 +293,10 @@ function BottomBar({ items, more, path }: { items: NavItem[]; more: NavItem[]; p
     return () => window.removeEventListener("keydown", onKey);
   }, [open]);
 
-  const cell = (active: boolean) => `relative flex-1 flex flex-col items-center justify-center gap-0.5 pt-2 pb-1.5 text-[10.5px] font-medium transition-colors ${
+  const cell = (active: boolean) => `tema-donja-celija relative flex-1 flex flex-col items-center justify-center gap-0.5 pt-2 pb-1.5 text-[10.5px] font-medium transition-colors ${
     active ? "text-green-800 dark:text-green-300" : "text-gray-500 dark:text-gray-400 active:text-gray-800"
   }`;
-  const indicator = <span className="absolute top-0 inset-x-5 h-[3px] rounded-b-full bg-green-700 dark:bg-green-400" aria-hidden />;
+  const indicator = <span className="tema-donja-indikator absolute top-0 inset-x-5 h-[3px] rounded-b-full bg-green-700 dark:bg-green-400" aria-hidden />;
 
   return (
     <>
@@ -331,7 +331,7 @@ function BottomBar({ items, more, path }: { items: NavItem[]; more: NavItem[]; p
         </div>
       )}
       <nav aria-label="Glavna navigacija"
-        className="md:hidden fixed inset-x-0 bottom-0 z-[70] bg-white/95 dark:bg-gray-950/95 backdrop-blur border-t border-gray-200 dark:border-gray-800 flex print:hidden"
+        className="tema-donja md:hidden fixed inset-x-0 bottom-0 z-[70] bg-white/95 dark:bg-gray-950/95 backdrop-blur border-t border-gray-200 dark:border-gray-800 flex print:hidden"
         style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}>
         {items.map((it) => {
           const active = jeAktivna(path, it) && !open;
@@ -344,7 +344,7 @@ function BottomBar({ items, more, path }: { items: NavItem[]; more: NavItem[]; p
           );
         })}
         {more.length > 0 && (
-          <button type="button" onClick={() => setOpen((v) => !v)} className={cell(open || moreActive)} aria-expanded={open}>
+          <button type="button" onClick={() => setOpen((v) => !v)} className={cell(open || moreActive)} aria-expanded={open} data-on={open || moreActive}>
             {(open || moreActive) && indicator}
             <Icon name={open ? "close" : "grid"} className="w-[22px] h-[22px]" strokeWidth={open || moreActive ? 2.2 : 1.8} />
             Više
@@ -365,7 +365,7 @@ function SumarijaTraka() {
   }, [lista, sumarijaId, setSumarija]);
   if (!session || !jeSuperAdmin(session)) return null;
   return (
-    <div className="border-t border-white/10 bg-green-900/60">
+    <div className="tema-gornja-pod border-t border-white/10 bg-green-900/60">
       <div className="max-w-[1400px] mx-auto px-4 h-9 flex items-center gap-2">
         <label htmlFor="izbor-sumarije" className="text-xs font-medium text-white/70">Šumarija</label>
         <select id="izbor-sumarije" value={sumarijaId ?? ""} onChange={(e) => setSumarija(e.target.value || null)}
@@ -440,7 +440,7 @@ export default function Nav() {
           <span>{toast}</span>
         </div>
       )}
-      <nav className="bg-green-800 text-white shadow-md sticky top-0 z-50 print:hidden" style={{ paddingTop: "env(safe-area-inset-top, 0px)" }}>
+      <nav className="tema-gornja bg-green-800 text-white shadow-md sticky top-0 z-50 print:hidden" style={{ paddingTop: "env(safe-area-inset-top, 0px)" }}>
         <div className="max-w-[1400px] mx-auto px-4 flex items-center gap-3 h-14">
           <Logo />
 
