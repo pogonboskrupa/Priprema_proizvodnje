@@ -38,12 +38,13 @@ const KOLONE: readonly { naziv: string; sirina: string; normal?: boolean }[] = [
 ];
 
 /** uloga: "radnici" = projektanti, "vodeci" = samo vodeći projektanti (zasebna tabela) */
-export function MjesecniIzvjestaj({ uloga = "radnici" }: { uloga?: "radnici" | "vodeci" }) {
+/** samoKorisnikId: pojedinac vidi samo svoj red */
+export function MjesecniIzvjestaj({ uloga = "radnici", samoKorisnikId }: { uloga?: "radnici" | "vodeci"; samoKorisnikId?: string }) {
   const [mj, setMj] = useState<Mjesec>(tekuci);
   const [orijentacija, setOrijentacija] = useState<Orijentacija>("landscape");
   const od = useMemo(() => new Date(mj.year, mj.month - 1, 1), [mj]);
   const do_ = useMemo(() => new Date(mj.year, mj.month, 0, 23, 59, 59, 999), [mj]);
-  const { podaci, loading, err } = useRadPoProjektantima(od, do_);
+  const { podaci, loading, err } = useRadPoProjektantima(od, do_, samoKorisnikId);
   const { postavke } = useIzvjestajPostavke();
 
   const redovi = useMemo(

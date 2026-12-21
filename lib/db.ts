@@ -782,20 +782,26 @@ export async function getSedmicnaTabela(refDate?: Date): Promise<{
   return { radnici, entries, od: localDateStr(od), do_: localDateStr(do_) };
 }
 
-/** Svi projektanti i njihovi unosi u periodu; server-first jer šihter u cache-u ima samo svoje unose */
-export async function getRadPoProjektantima(od: Date, do_: Date): Promise<{ korisnici: Korisnik[]; unosi: UnosRada[] }> {
+/**
+ * Svi projektanti i njihovi unosi u periodu; server-first jer šihter u cache-u ima samo svoje unose.
+ * samoKorisnikId: pojedinac vidi samo svoj red — tuđi unosi se ne učitavaju.
+ */
+export async function getRadPoProjektantima(od: Date, do_: Date, samoKorisnikId?: string): Promise<{ korisnici: Korisnik[]; unosi: UnosRada[] }> {
   const [raw, usersRaw, odjeliRaw] = await Promise.all([
-    queryColFresh('unosi', rasponDatuma(od, do_)),
+    samoKorisnikId ? queryUnosi(rasponDatuma(od, do_)) : queryColFresh('unosi', rasponDatuma(od, do_)),
     korisniciOpseg(),
     odjeliOpseg(),
   ]);
   const odMap = Object.fromEntries(odjeliRaw.map((o) => [o.id as string, o as unknown as Odjel]));
-  const unosi = (await normalizujProjektante(raw)).map((u) => ({
-    ...(u as unknown as UnosRada),
-    odjel: odMap[u.odjelId as string],
-  }));
+  const unosi = (await normalizujProjektante(raw))
+    .filter((u) => !samoKorisnikId || u.inzinjerId === samoKorisnikId)
+    .map((u) => ({
+      ...(u as unknown as UnosRada),
+      odjel: odMap[u.odjelId as string],
+    }));
   const saPodacima = new Set(unosi.map((u) => u.inzinjerId));
   const korisnici = (usersRaw as unknown as Korisnik[])
+    .filter((k) => !samoKorisnikId || k.id === samoKorisnikId)
     .filter((k) => isReportWorker(k, saPodacima.has(k.id)))
     .sort((a, b) => (a.fullName || a.ime).localeCompare(b.fullName || b.ime, 'bs'));
   return { korisnici, unosi };

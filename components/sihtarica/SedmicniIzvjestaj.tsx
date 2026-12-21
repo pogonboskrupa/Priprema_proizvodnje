@@ -25,7 +25,8 @@ function Celija({ grupe }: { grupe: string[][] }) {
 }
 
 /** uloga: "radnici" = projektanti, "vodeci" = samo vodeći projektanti (zasebna tabela) */
-export function SedmicniIzvjestaj({ uloga = "radnici" }: { uloga?: "radnici" | "vodeci" }) {
+/** samoKorisnikId: pojedinac vidi samo svoj red */
+export function SedmicniIzvjestaj({ uloga = "radnici", samoKorisnikId }: { uloga?: "radnici" | "vodeci"; samoKorisnikId?: string }) {
   const [seg, setSeg] = useState(() => segmentSedmice(new Date()));
   const [orijentacija, setOrijentacija] = useState<Orijentacija>("portrait");
   const kraj = useMemo(() => {
@@ -33,7 +34,7 @@ export function SedmicniIzvjestaj({ uloga = "radnici" }: { uloga?: "radnici" | "
     d.setHours(23, 59, 59, 999);
     return d;
   }, [seg]);
-  const { podaci, loading, err } = useRadPoProjektantima(seg.od, kraj);
+  const { podaci, loading, err } = useRadPoProjektantima(seg.od, kraj, samoKorisnikId);
   const { postavke } = useIzvjestajPostavke();
 
   const datumi = useMemo(() => datumiSegmenta(seg, podaci?.unosi ?? []), [seg, podaci]);

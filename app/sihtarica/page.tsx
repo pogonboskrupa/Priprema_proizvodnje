@@ -249,10 +249,15 @@ export default function SihtaricaPage() {
   const btnGhost = "px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 text-sm font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors";
   const pctPopunjeno = rez.radnihDana ? Math.round((rez.popunjeno / rez.radnihDana) * 100) : 0;
 
-  // sedmični i mjesečni izvještaj obuhvataju sve projektante — admin, šihter i korisnici kojima admin da pravo
-  const mozeSedmicni = canPick || !!session.sihter || !!session.izvjestaji;
+  // sedmični i mjesečni izvještaj obuhvataju sve projektante — admin, šihter i korisnici kojima admin da pravo;
+  // pojedinac ih ima samo za sebe (zbir stabala, hektara i vlake po sedmici i mjesecu)
+  const vidiSve = canPick || !!session.sihter || !!session.izvjestaji;
+  const samoKorisnikId = vidiSve ? undefined : session.userId;
+  const mozeSedmicni = true;
   const sviTabovi: ReadonlyArray<readonly [typeof tab, string]> = [
-    ["sihtarica", "Šihtarica"], ["sedmicni", "Sedmični izvještaj"], ["mjesecni", "Mjesečni izvještaj"],
+    ["sihtarica", "Šihtarica"],
+    ["sedmicni", vidiSve ? "Sedmični izvještaj" : "Moja sedmica"],
+    ["mjesecni", vidiSve ? "Mjesečni izvještaj" : "Moj mjesec"],
     ...(canPick ? [["vodeci", "Vodeći projektant"] as const] : []),
   ];
   const tabovi = mozeSedmicni && (
@@ -294,7 +299,7 @@ export default function SihtaricaPage() {
     return (
       <div className="space-y-5">
         {tabovi}
-        {pogled === "sedmicni" ? <SedmicniIzvjestaj uloga={uloga} /> : <MjesecniIzvjestaj uloga={uloga} />}
+        {pogled === "sedmicni" ? <SedmicniIzvjestaj uloga={uloga} samoKorisnikId={samoKorisnikId} /> : <MjesecniIzvjestaj uloga={uloga} samoKorisnikId={samoKorisnikId} />}
       </div>
     );
   }

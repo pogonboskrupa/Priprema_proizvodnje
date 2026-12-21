@@ -13,6 +13,10 @@ Gdje promijeniti verziju: `lib/version.ts`, konstanta `VERSION`.
 
 ---
 
+## [1.8.9] — 2026-12-21
+
+- **Šihtarica (pojedinačni korisnici):** tabovi **Moja sedmica** i **Moj mjesec** (sedmični i mjesečni izvještaj o radu: stabala, hektara, vlake km, radni dani po danima/kategorijama; Word i štampa). Do sada su ih imali samo admin, šihter i korisnici s pravom "Izvještaji svih". Pojedinac vidi isključivo svoj red — tuđi unosi se za njega ne učitavaju.
+
 ## [1.8.8] — 2026-12-13
 
 - **Šoferi posebno:** u Pomoćni radnici → Radnici šoferi su zasebna grupa "Šoferi" na kraju liste; u matrici pregleda su iza razdvajajućeg reda "Šoferi", a u šihtarici radnika iza pomoćnih radnika (zasebna grupa u izboru).

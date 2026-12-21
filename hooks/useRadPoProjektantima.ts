@@ -10,7 +10,7 @@ export interface RadPoProjektantima {
 }
 
 /** Unosi svih projektanata u periodu [od, do_]; stari podaci ostaju dok stižu novi */
-export function useRadPoProjektantima(od: Date, do_: Date) {
+export function useRadPoProjektantima(od: Date, do_: Date, samoKorisnikId?: string) {
   const odMs = od.getTime();
   const doMs = do_.getTime();
   const key = `${odMs}|${doMs}`;
@@ -21,7 +21,7 @@ export function useRadPoProjektantima(od: Date, do_: Date) {
 
   const load = useCallback((): Promise<void> => {
     const id = ++reqId.current;
-    return getRadPoProjektantima(new Date(odMs), new Date(doMs))
+    return getRadPoProjektantima(new Date(odMs), new Date(doMs), samoKorisnikId)
       .then((r) => {
         if (id !== reqId.current) return;
         setPodaci(r);
@@ -29,7 +29,7 @@ export function useRadPoProjektantima(od: Date, do_: Date) {
       })
       .catch(() => { if (id === reqId.current) setErr("Greška pri učitavanju — provjeri internet i pokušaj ponovo."); })
       .finally(() => { if (id === reqId.current) setLoadedKey(`${odMs}|${doMs}`); });
-  }, [odMs, doMs]);
+  }, [odMs, doMs, samoKorisnikId]);
 
   useEffect(() => { load(); }, [load]);
   useUnosiRefresh(load);
