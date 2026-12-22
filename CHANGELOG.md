@@ -13,6 +13,11 @@ Gdje promijeniti verziju: `lib/version.ts`, konstanta `VERSION`.
 
 ---
 
+## [1.9.1] — 2026-12-22
+
+- **Odjeli i Plan doznake:** klik na zaglavlje kolone sortira odjele (uzlazno → silazno → zadani redoslijed), unutar svake gospodarske jedinice. Odjeli: broj, površina, projektant, doznaka, vlake, zadnji rad, projektanti, unosi. Plan doznake: odjel, ha, plan i realizacija (četinari, lišćari), napredak.
+- Naslov stranice "Plan sječe" usklađen s nazivom taba: "Plan doznake"
+
 ## [1.9.0] — 2026-12-21
 
 ### Novo

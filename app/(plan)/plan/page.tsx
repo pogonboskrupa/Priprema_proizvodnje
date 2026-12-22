@@ -2,6 +2,7 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import { getOdjeli, updateOdjelGodina } from "@/lib/db";
 import { useAuth } from "@/context/AuthContext";
+import { SortTh, sortiraj, type SortStanje } from "@/components/SortTh";
 import { useRouter } from "next/navigation";
 import type { Odjel } from "@/lib/types";
 import { parseDecimal } from "@/lib/format";
@@ -17,6 +18,23 @@ const GJ_PALETTE = [
   { accent: "#52796f", bg: "rgba(82,121,111,0.08)", border: "rgba(82,121,111,0.25)",header: "rgba(82,121,111,0.13)"},
   { accent: "#9b6a2f", bg: "rgba(155,106,47,0.07)", border: "rgba(155,106,47,0.25)",header: "rgba(155,106,47,0.13)"},
 ];
+
+type SortKljuc = "odjel" | "ha" | "planCet" | "realCet" | "planLis" | "realLis" | "napredak";
+
+function vrijednostZaSort(o: Odjel, k: SortKljuc): number | string {
+  switch (k) {
+    case "odjel": return String(o.broj);
+    case "ha": return Number(o.povrsina) || 0;
+    case "planCet": return o.plan_cet || 0;
+    case "realCet": return o.real_cet || 0;
+    case "planLis": return o.plan_lis || 0;
+    case "realLis": return o.real_lis || 0;
+    case "napredak": {
+      const plan = (o.plan_cet || 0) + (o.plan_lis || 0);
+      return plan > 0 ? ((o.real_cet || 0) + (o.real_lis || 0)) / plan : 0;
+    }
+  }
+}
 
 type FormFields = { povrsina: string; plan_cet: string; plan_lis: string; real_cet: string; real_lis: string };
 type GjGroup = { gj: string; odjeli: Odjel[]; color: typeof GJ_PALETTE[number] };
@@ -109,6 +127,8 @@ export default function PlanPage() {
   const [form, setForm] = useState<FormFields>({ povrsina: "", plan_cet: "", plan_lis: "", real_cet: "", real_lis: "" });
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState("");
+  // klik na zaglavlje sortira odjele unutar svake GJ; zbirni redovi GJ ostaju na mjestu
+  const [sort, setSort] = useState<SortStanje<SortKljuc>>(null);
 
   useEffect(() => {
     if (!loading && !session) router.replace("/login/");
@@ -253,7 +273,7 @@ export default function PlanPage() {
         <div style={{ marginBottom: 22, display: "flex", alignItems: "flex-end", gap: 16, flexWrap: "wrap" }}>
           <div>
             <div className="baskerville" style={{ fontSize: 28, fontWeight: 700, color: "var(--text)", lineHeight: 1.15, textWrap: "balance" }}>
-              Plan sječe {year}
+              Plan doznake {year}
             </div>
             <div style={{ fontSize: 13, color: "var(--muted)", marginTop: 4 }}>
               {groups.length} {groups.length === 1 ? "gospodarska jedinica" : "gospodarskih jedinica"} · {odjeli.length} odjela · {zUkupno.ha.toFixed(2)} ha
@@ -301,18 +321,18 @@ export default function PlanPage() {
             <table>
               <thead>
                 <tr>
-                  <th rowSpan={2} className="col-odjel" style={{ textAlign: "left", borderRight: "2px solid var(--th-text)" }}>Odjel</th>
-                  <th rowSpan={2} style={{ textAlign: "right" }}>Ha</th>
+                  <SortTh label="Odjel" col="odjel" tekst stanje={sort} onChange={setSort} rowSpan={2} className="col-odjel" style={{ textAlign: "left", borderRight: "2px solid var(--th-text)" }} />
+                  <SortTh label="Ha" col="ha" stanje={sort} onChange={setSort} rowSpan={2} style={{ textAlign: "right" }} />
                   <th colSpan={2} className="vrsta-cet grp-start">Četinari m³</th>
                   <th colSpan={2} className="vrsta-lis grp-start">Lišćari m³</th>
-                  <th rowSpan={2} className="grp-start" style={{ textAlign: "left", minWidth: 150 }}>Napredak</th>
+                  <SortTh label="Napredak" col="napredak" stanje={sort} onChange={setSort} rowSpan={2} className="grp-start" style={{ textAlign: "left", minWidth: 150 }} />
                   <th rowSpan={2} style={{ width: 90 }}></th>
                 </tr>
                 <tr className="sub">
-                  <th className="grp-start" style={{ textAlign: "right" }}>Plan</th>
-                  <th style={{ textAlign: "right" }}>Real.</th>
-                  <th className="grp-start" style={{ textAlign: "right" }}>Plan</th>
-                  <th style={{ textAlign: "right" }}>Real.</th>
+                  <SortTh label="Plan" col="planCet" stanje={sort} onChange={setSort} className="grp-start" style={{ textAlign: "right" }} />
+                  <SortTh label="Real." col="realCet" stanje={sort} onChange={setSort} style={{ textAlign: "right" }} />
+                  <SortTh label="Plan" col="planLis" stanje={sort} onChange={setSort} className="grp-start" style={{ textAlign: "right" }} />
+                  <SortTh label="Real." col="realLis" stanje={sort} onChange={setSort} style={{ textAlign: "right" }} />
                 </tr>
               </thead>
               <tbody>
@@ -353,7 +373,7 @@ export default function PlanPage() {
                         </div>
                       </td>
                     </tr>,
-                    ...gjOdjeli.map((o) => {
+                    ...sortiraj(gjOdjeli, sort, vrijednostZaSort).map((o) => {
                       const plan = (o.plan_cet || 0) + (o.plan_lis || 0);
                       const real = (o.real_cet || 0) + (o.real_lis || 0);
                       const p = plan > 0 ? Math.min((real / plan) * 100, 100) : 0;

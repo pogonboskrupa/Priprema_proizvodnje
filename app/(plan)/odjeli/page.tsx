@@ -1,12 +1,15 @@
 "use client";
 import { jeProjektant } from "@/lib/sumarija";
 import { useEffect, useState } from "react";
+import { SortTh, sortiraj, type SortStanje } from "@/components/SortTh";
 import { getOdjeli, createOdjel, updateOdjel, arhivirajOdjel, getKorisnici, dodijeliRjesenje } from "@/lib/db";
 import { useAuth } from "@/context/AuthContext";
 import { useRouter } from "next/navigation";
 import type { Korisnik, Odjel } from "@/lib/types";
 import { ConfirmModal } from "@/components/ConfirmModal";
 import { parseDecimal, cmpOdjel, fmtDate, fmtDateShort, localDateStr } from "@/lib/format";
+
+type SortKljuc = "broj" | "povrsina" | "projektant" | "doznaka" | "vlake" | "zadnji" | "proj" | "unosi";
 
 type BulkRow = { broj: string; povrsina: string };
 
@@ -109,6 +112,8 @@ export default function OdjeliPage() {
   const [err, setErr] = useState("");
   const [korisnici, setKorisnici] = useState<Korisnik[]>([]);
   const [rjesenjeSaving, setRjesenjeSaving] = useState<string | null>(null);
+  // klik na zaglavlje sortira odjele unutar svake GJ; bez izbora ostaje redoslijed po aktivnosti
+  const [sort, setSort] = useState<SortStanje<SortKljuc>>(null);
 
   useEffect(() => {
     if (!authLoading && !session) router.replace("/login/");
@@ -605,6 +610,20 @@ export default function OdjeliPage() {
             <div className="space-y-4">
               {sorted.map(([gj, items]) => {
                 const totalHa = items.reduce((s, i) => s + (Number(i.povrsina) || 0), 0);
+                const redovi = sortiraj(items, sort, (o, k) => {
+                  const vlasnik = vlasnikRjesenja.get(o.id);
+                  switch (k) {
+                    case "broj": return String(o.broj);
+                    case "povrsina": return Number(o.povrsina) || 0;
+                    // nedodijeljeni idu na kraj pri sortiranju A–Ž
+                    case "projektant": return vlasnik ? imeKorisnika(vlasnik) : "žžž";
+                    case "doznaka": return o.doznaceno ? 1 : 0;
+                    case "vlake": return o.vlakeProjektovane ? 1 : 0;
+                    case "zadnji": return o.zadnjiRad ?? "";
+                    case "proj": return o._count?.inzinjeri ?? 0;
+                    case "unosi": return o._count?.unosi ?? 0;
+                  }
+                });
                 return (
                   <div key={gj} className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm overflow-hidden">
                     <div className="bg-green-700 px-4 py-2.5 flex items-center justify-between">
@@ -616,19 +635,19 @@ export default function OdjeliPage() {
                     <table className="w-full text-sm">
                       <thead className="bg-gray-50 dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700">
                         <tr>
-                          <th className="text-left px-3 py-2 text-gray-700 dark:text-gray-300 font-medium text-xs">Odjel br.</th>
-                          <th className="text-right px-3 py-2 text-gray-700 dark:text-gray-300 font-medium text-xs">Površina (ha)</th>
-                          <th className="text-left px-3 py-2 text-gray-700 dark:text-gray-300 font-medium text-xs">Projektant (rješenje)</th>
-                          <th className="text-center px-2 py-2 text-green-700 dark:text-green-400 font-medium text-xs">Doznaka</th>
-                          <th className="text-center px-2 py-2 text-amber-600 dark:text-amber-400 font-medium text-xs">Vlake</th>
-                          <th className="text-right px-3 py-2 text-gray-700 dark:text-gray-300 font-medium text-xs">Zadnji rad</th>
-                          <th className="text-right px-3 py-2 text-gray-700 dark:text-gray-300 font-medium text-xs hidden sm:table-cell">Proj.</th>
-                          <th className="text-right px-3 py-2 text-gray-700 dark:text-gray-300 font-medium text-xs hidden sm:table-cell">Unosi</th>
+                          <SortTh label="Odjel br." col="broj" tekst stanje={sort} onChange={setSort} className="text-left px-3 py-2 text-gray-700 dark:text-gray-300 font-medium text-xs" />
+                          <SortTh label="Površina (ha)" col="povrsina" stanje={sort} onChange={setSort} className="text-right px-3 py-2 text-gray-700 dark:text-gray-300 font-medium text-xs" />
+                          <SortTh label="Projektant (rješenje)" col="projektant" tekst stanje={sort} onChange={setSort} className="text-left px-3 py-2 text-gray-700 dark:text-gray-300 font-medium text-xs" />
+                          <SortTh label="Doznaka" col="doznaka" stanje={sort} onChange={setSort} className="text-center px-2 py-2 text-green-700 dark:text-green-400 font-medium text-xs" />
+                          <SortTh label="Vlake" col="vlake" stanje={sort} onChange={setSort} className="text-center px-2 py-2 text-amber-600 dark:text-amber-400 font-medium text-xs" />
+                          <SortTh label="Zadnji rad" col="zadnji" stanje={sort} onChange={setSort} className="text-right px-3 py-2 text-gray-700 dark:text-gray-300 font-medium text-xs" />
+                          <SortTh label="Proj." col="proj" stanje={sort} onChange={setSort} className="text-right px-3 py-2 text-gray-700 dark:text-gray-300 font-medium text-xs hidden sm:table-cell" />
+                          <SortTh label="Unosi" col="unosi" stanje={sort} onChange={setSort} className="text-right px-3 py-2 text-gray-700 dark:text-gray-300 font-medium text-xs hidden sm:table-cell" />
                           <th className="px-3 py-2 w-20 print:hidden"></th>
                         </tr>
                       </thead>
                       <tbody>
-                        {items.map((o) => (
+                        {redovi.map((o) => (
                           <tr key={o.id} className={`border-t border-gray-100 dark:border-gray-800 hover:bg-gray-50 dark:hover:bg-gray-800/50 ${editId === o.id ? "bg-blue-50 dark:bg-blue-900/20" : ""}`}>
                             <td className="px-3 py-2.5 font-mono font-semibold text-gray-900 dark:text-gray-100">
                               {editId !== o.id && jeAktivan(o) && (

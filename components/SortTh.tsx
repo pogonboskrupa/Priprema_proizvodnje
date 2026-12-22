@@ -1,5 +1,5 @@
 "use client";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 
 export type SmjerSorta = "desc" | "asc";
 export type SortStanje<K extends string> = { key: K; dir: SmjerSorta } | null;
@@ -34,7 +34,7 @@ function opis(tekst: boolean, smjer: SmjerSorta | null): string {
 }
 
 /** Zaglavlje kolone koje se klikom sortira; boja i poravnanje dolaze iz className */
-export function SortTh<K extends string>({ label, col, stanje, onChange, tekst = false, className = "" }: {
+export function SortTh<K extends string>({ label, col, stanje, onChange, tekst = false, className = "", rowSpan, style }: {
   label: ReactNode;
   col: K;
   stanje: SortStanje<K>;
@@ -42,18 +42,22 @@ export function SortTh<K extends string>({ label, col, stanje, onChange, tekst =
   /** Tekstualna kolona: sortira A–Ž umjesto od najvećeg */
   tekst?: boolean;
   className?: string;
+  rowSpan?: number;
+  style?: CSSProperties;
 }) {
   const smjer = stanje?.key === col ? stanje.dir : null;
   return (
     <th
       aria-sort={smjer ? (smjer === "asc" ? "ascending" : "descending") : "none"}
       className={className}
+      rowSpan={rowSpan}
+      style={style}
     >
       <button
         type="button"
         onClick={() => onChange(sljedeciSort(stanje, col, tekst))}
         title={opis(tekst, smjer)}
-        className="inline-flex items-center gap-1 select-none cursor-pointer hover:underline underline-offset-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-green-600 rounded"
+        className="inline-flex items-center gap-1 [text-transform:inherit] [letter-spacing:inherit] select-none cursor-pointer hover:underline underline-offset-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-green-600 rounded"
       >
         {label}
         <span aria-hidden className={`text-[10px] leading-none print:hidden ${smjer ? "text-green-600 dark:text-green-400" : "opacity-30"}`}>
