@@ -36,12 +36,12 @@ export const VRSTA: Record<VrstaRada, VrstaStyle> = {
   },
   TEREN: {
     label: "Teren", short: "Ter", abbr: "TER", emoji: "🥾",
-    dot: "bg-orange-500",
-    badge: "bg-orange-100 dark:bg-orange-900/60 text-orange-800 dark:text-orange-200",
-    btnActive: "bg-orange-500 text-white border-orange-500",
-    text: "text-orange-700 dark:text-orange-300",
-    borderL: "border-l-orange-500",
-    heat: ["bg-orange-50 dark:bg-orange-950/40", "bg-orange-100 dark:bg-orange-900/60", "bg-orange-200 dark:bg-orange-800/80"],
+    dot: "bg-kora-500",
+    badge: "bg-kora-100 dark:bg-kora-900/70 text-kora-800 dark:text-kora-200",
+    btnActive: "bg-kora-500 text-white border-kora-500",
+    text: "text-kora-700 dark:text-kora-300",
+    borderL: "border-l-kora-500",
+    heat: ["bg-kora-50 dark:bg-kora-950/50", "bg-kora-100 dark:bg-kora-900/70", "bg-kora-200 dark:bg-kora-800/80"],
   },
   KANCELARIJA: {
     label: "Kancelarija", short: "Kan", abbr: "KAN", emoji: "🏢",

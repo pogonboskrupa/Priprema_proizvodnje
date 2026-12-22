@@ -8,7 +8,7 @@ import { useRouter } from "next/navigation";
 import type { Odjel, Korisnik, UnosRada, VrstaRada } from "@/lib/types";
 import { ConfirmModal } from "@/components/ConfirmModal";
 import { exportXlsx } from "@/lib/export";
-import { fmtDate, localDateStr, parseDecimal, parseCount } from "@/lib/format";
+import { fmtDate, localDateStr, parseDecimal, parseCount, fmtFiksno } from "@/lib/format";
 import { recentOdjelIdsByInzinjer, splitOdjeliByRecent } from "@/lib/recent";
 import { VRSTA, vrsta as vrstaStyle } from "@/lib/vrste";
 import { EVIDENCIJA_OD_DATUM, mjeseciEvidencije } from "@/lib/godine";
@@ -536,7 +536,7 @@ export default function UnosPage() {
                 <span>Odjel {(() => { const o = odjeli.find((x) => x.id === filterOdjel); return o ? `${o.gj} / ${o.broj}` : ""; })()}:</span>
                 {filterSummary.ha > 0 && (
                   <span>
-                    <b>{filterSummary.ha.toFixed(2)}</b> ha
+                    <b>{fmtFiksno(filterSummary.ha, 2)}</b> ha
                   </span>
                 )}
                 {filterSummary.stabala > 0 && (
@@ -546,7 +546,7 @@ export default function UnosPage() {
                 )}
                 {filterSummary.km > 0 && (
                   <span>
-                    <b>{filterSummary.km.toFixed(2)}</b> km vlaka
+                    <b>{fmtFiksno(filterSummary.km, 2)}</b> km vlaka
                   </span>
                 )}
                 <span className="text-blue-500 dark:text-blue-400">{filteredUnosi.length} unosa</span>
@@ -626,14 +626,14 @@ export default function UnosPage() {
                             </span>{" "}
                             st /{" "}
                             <span className="font-semibold text-gray-800 dark:text-gray-100">
-                              {u.hektari?.toFixed(2)}
+                              {u.hektari != null ? fmtFiksno(u.hektari) : ""}
                             </span>{" "}
                             ha
                           </span>
                         ) : u.vrsta === "VLAKA" ? (
                           <span>
                             <span className="font-semibold text-gray-800 dark:text-gray-100">
-                              {u.kilometri?.toFixed(2)}
+                              {u.kilometri != null ? fmtFiksno(u.kilometri) : ""}
                             </span>{" "}
                             km
                           </span>

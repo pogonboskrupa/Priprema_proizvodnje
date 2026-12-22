@@ -5,8 +5,8 @@
   "start_url": "/Priprema_proizvodnje/",
   "scope": "/Priprema_proizvodnje/",
   "display": "standalone",
-  "background_color": "#f9fafb",
-  "theme_color": "#15803d",
+  "background_color": "#eef1ea",
+  "theme_color": "#14432a",
   "orientation": "any",
   "icons": [
     {

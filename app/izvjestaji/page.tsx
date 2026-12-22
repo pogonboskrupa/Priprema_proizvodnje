@@ -9,7 +9,7 @@ import { vrsta as vrstaStyle } from "@/lib/vrste";
 import { useAuth } from "@/context/AuthContext";
 import { useRouter } from "next/navigation";
 import { exportXlsx } from "@/lib/export";
-import { fmtDate, fmtDateShort, localDateStr } from "@/lib/format";
+import { fmtDate, fmtDateShort, localDateStr, fmtFiksno } from "@/lib/format";
 import { fmtBroj } from "@/lib/sihtarica";
 import { godineEvidencije, mjeseciEvidencije, EVIDENCIJA_OD_DATUM } from "@/lib/godine";
 import { prethodniRef, NAZIV_PRETHODNOG, type Period } from "@/lib/usporedba";
@@ -18,7 +18,7 @@ import { Icon, type IconName } from "@/components/Icon";
 import { PoSumarijama } from "@/components/PoSumarijama";
 import { jeSuperAdmin } from "@/lib/sumarija";
 
-const pak = (st: number) => (st / 30).toFixed(1);
+const pak = (st: number) => fmtFiksno(st / 30, 1);
 
 type Tip = "odjel" | "inzinjer";
 
@@ -755,11 +755,11 @@ function formatAktivnost(a: DnevnaAktivnost): string {
     case "DOZNAKA": {
       const parts: string[] = [];
       if (a.stabala > 0) parts.push(`${a.stabala}st`);
-      if (a.ha > 0) parts.push(`${a.ha.toFixed(1)}ha`);
+      if (a.ha > 0) parts.push(`${fmtFiksno(a.ha, 1)}ha`);
       return [prefix, parts.join("/")].filter(Boolean).join(" ");
     }
     case "VLAKA":
-      return [prefix, a.km > 0 ? `${a.km.toFixed(1)}km` : ""].filter(Boolean).join(" ");
+      return [prefix, a.km > 0 ? `${fmtFiksno(a.km, 1)}km` : ""].filter(Boolean).join(" ");
     case "TEREN":
       return prefix ? `Teren ${prefix}` : "Teren";
     case "GODISNJI":

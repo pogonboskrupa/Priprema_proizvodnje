@@ -5,7 +5,7 @@ import { getUnosiZaMjesec, getKorisnici, getOdjeli, getPomocniRadnici, updateUno
 import { useAuth } from "@/context/AuthContext";
 import { useRouter } from "next/navigation";
 import type { UnosRada, Korisnik, Odjel, PomocniRadnik, VrstaPomocnog } from "@/lib/types";
-import { monthYearLabel, fmtDateLong, localDateStr } from "@/lib/format";
+import { monthYearLabel, fmtDateLong, localDateStr, fmtFiksno } from "@/lib/format";
 import { ConfirmModal } from "@/components/ConfirmModal";
 import { editFormToPayload, type UnosEditForm as EditForm } from "@/lib/unos-edit";
 import { VRSTA, VRSTE, vrsta as vrstaStyle } from "@/lib/vrste";
@@ -25,7 +25,7 @@ import { SihtaKalendar } from "@/components/pomocni/SihtaKalendar";
 import { Evidencija } from "@/components/pomocni/Evidencija";
 
 const DAY_NAMES = ["Pon", "Uto", "Sri", "Čet", "Pet", "Sub", "Ned"];
-const pak = (st: number) => (st / 30).toFixed(1);
+const pak = (st: number) => fmtFiksno(st / 30, 1);
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -156,13 +156,13 @@ function SingleWorkerRecap({ recap, monthLabel }: { recap: ReturnType<typeof com
               </div>
               {vrsta === "DOZNAKA" && (s.ha > 0 || s.stabala > 0) && (
                 <div className="text-xs text-gray-500 dark:text-gray-400 font-medium leading-snug">
-                  {s.ha > 0 && <span>{s.ha.toFixed(2)} ha</span>}
+                  {s.ha > 0 && <span>{fmtFiksno(s.ha, 2)} ha</span>}
                   {s.ha > 0 && s.stabala > 0 && <span className="mx-1">·</span>}
-                  {s.stabala > 0 && <span>{s.stabala.toLocaleString()} stabala <span className="opacity-70">({pak(s.stabala)} pak.)</span></span>}
+                  {s.stabala > 0 && <span>{s.stabala.toLocaleString("de-DE")} stabala <span className="opacity-70">({pak(s.stabala)} pak.)</span></span>}
                 </div>
               )}
               {vrsta === "VLAKA" && s.km > 0 && (
-                <div className="text-xs text-gray-500 dark:text-gray-400 font-medium">{s.km.toFixed(2)} km</div>
+                <div className="text-xs text-gray-500 dark:text-gray-400 font-medium">{fmtFiksno(s.km, 2)} km</div>
               )}
             </div>
           );
@@ -222,8 +222,8 @@ function AdminAllWorkersRecap({ data, monthLabel }: { data: WorkerRow[]; monthLa
                 <CellNum v={w.god} color={VRSTA.GODISNJI.text} />
                 <CellNum v={w.bol} color={VRSTA.BOLOVANJE.text} />
                 <td className="px-4 py-2.5 text-right text-xs text-gray-500 dark:text-gray-400 tabular-nums">
-                  {w.ha > 0 && <span className="mr-2">{w.ha.toFixed(1)} ha</span>}
-                  {w.km > 0 && <span>{w.km.toFixed(1)} km</span>}
+                  {w.ha > 0 && <span className="mr-2">{fmtFiksno(w.ha, 1)} ha</span>}
+                  {w.km > 0 && <span>{fmtFiksno(w.km, 1)} km</span>}
                   {w.ha === 0 && w.km === 0 && "–"}
                 </td>
               </tr>
@@ -234,8 +234,8 @@ function AdminAllWorkersRecap({ data, monthLabel }: { data: WorkerRow[]; monthLa
               <tr className="border-t-2 border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/80">
                 <td className="px-4 py-2.5 text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wide" colSpan={9}>Ukupno</td>
                 <td className="px-4 py-2.5 text-right text-xs font-bold text-gray-700 dark:text-gray-200 tabular-nums">
-                  {totals.ha > 0 && <span className="mr-2">{totals.ha.toFixed(1)} ha</span>}
-                  {totals.km > 0 && <span>{totals.km.toFixed(1)} km</span>}
+                  {totals.ha > 0 && <span className="mr-2">{fmtFiksno(totals.ha, 1)} ha</span>}
+                  {totals.km > 0 && <span>{fmtFiksno(totals.km, 1)} km</span>}
                 </td>
               </tr>
             </tfoot>
@@ -786,11 +786,11 @@ export default function KalendarPage() {
                             <span className="text-xs text-gray-500 dark:text-gray-400 tabular-nums">
                               {u.brojStabala != null && `${u.brojStabala} st (${pak(u.brojStabala)} pak.)`}
                               {u.brojStabala != null && u.hektari != null && " · "}
-                              {u.hektari != null && `${u.hektari.toFixed(2)} ha`}
+                              {u.hektari != null && `${fmtFiksno(u.hektari, 2)} ha`}
                             </span>
                           )}
                           {u.vrsta === "VLAKA" && u.kilometri != null && (
-                            <span className="text-xs text-gray-500 dark:text-gray-400 tabular-nums">{u.kilometri.toFixed(2)} km</span>
+                            <span className="text-xs text-gray-500 dark:text-gray-400 tabular-nums">{fmtFiksno(u.kilometri, 2)} km</span>
                           )}
                         </div>
                         {u.napomena && (

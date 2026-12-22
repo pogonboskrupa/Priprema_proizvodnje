@@ -1,5 +1,6 @@
 "use client";
 import { jeProjektant } from "@/lib/sumarija";
+import { fmtFiksno } from "@/lib/format";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/context/AuthContext";
@@ -85,10 +86,10 @@ function PeriodBar({ mjesec, onMjesec }: { mjesec: number; onMjesec: (m: number)
   );
 }
 
-function fmtHa(n: number) { return n > 0 ? n.toFixed(2) : "—"; }
-function fmtKm(n: number) { return n > 0 ? n.toFixed(2) : "—"; }
-function fmtSt(n: number) { return n > 0 ? n.toLocaleString("bs-BA") : "—"; }
-function fmtProsjek(n: number, dec = 2) { return n > 0 ? n.toFixed(dec) : "—"; }
+function fmtHa(n: number) { return n > 0 ? fmtFiksno(n, 2) : "—"; }
+function fmtKm(n: number) { return n > 0 ? fmtFiksno(n, 2) : "—"; }
+function fmtSt(n: number) { return n > 0 ? n.toLocaleString("de-DE") : "—"; }
+function fmtProsjek(n: number, dec = 2) { return n > 0 ? fmtFiksno(n, dec) : "—"; }
 
 interface UcinakZbir { ha: number; stabala: number; km: number; dozDana: number; vlDana: number }
 

@@ -192,7 +192,8 @@ export function unioDrugi(u: UnosRada): { ime: string; puno: string } | null {
   return { ime: uloga, puno: uloga };
 }
 
-export const fmtBroj = (n: number, dec = 2) => n.toLocaleString("bs-BA", { maximumFractionDigits: dec });
+// de-DE daje isti zapis kao bosanski (1.234,5), a za razliku od bs-BA postoji u svakom pregledniku
+export const fmtBroj = (n: number, dec = 2) => n.toLocaleString("de-DE", { maximumFractionDigits: dec });
 
 /** "1,5 ha · 120 st." / "0,8 km" / "" */
 export function ucinakLabel(u: UnosRada): string {

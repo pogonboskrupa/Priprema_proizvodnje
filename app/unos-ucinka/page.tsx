@@ -7,7 +7,7 @@ import { jeVikend, praznik } from "@/lib/praznici";
 import { useRouter } from "next/navigation";
 import type { Odjel, UnosRada, VrstaRada, Korisnik } from "@/lib/types";
 import { ConfirmModal } from "@/components/ConfirmModal";
-import { fmtDateLong, localDateStr } from "@/lib/format";
+import { fmtDateLong, localDateStr, fmtFiksno } from "@/lib/format";
 import { recentOdjelIdsByInzinjer, splitOdjeliByRecent } from "@/lib/recent";
 import { EVIDENCIJA_OD_DATUM } from "@/lib/godine";
 import { isOffline } from "@/lib/firebase";
@@ -573,11 +573,11 @@ export default function UnosUcinkaPage() {
                       {u.vrsta === "DOZNAKA" && (
                         <span className="text-xs text-gray-500 dark:text-gray-400 tabular-nums">
                           {u.brojStabala != null ? `${u.brojStabala} st` : ""}
-                          {u.hektari != null ? ` · ${u.hektari.toFixed(2)} ha` : ""}
+                          {u.hektari != null ? ` · ${fmtFiksno(u.hektari, 2)} ha` : ""}
                         </span>
                       )}
                       {u.vrsta === "VLAKA" && u.kilometri != null && (
-                        <span className="text-xs text-gray-500 dark:text-gray-400 tabular-nums">{u.kilometri.toFixed(2)} km</span>
+                        <span className="text-xs text-gray-500 dark:text-gray-400 tabular-nums">{fmtFiksno(u.kilometri, 2)} km</span>
                       )}
                       {u.napomena && (
                         <span className="text-xs text-gray-400 dark:text-gray-500 italic">{u.napomena}</span>

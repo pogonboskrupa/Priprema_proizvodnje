@@ -15,13 +15,40 @@
   --color-gray-900: #161e19;
   --color-gray-950: #0a0f0c;
 
+  /* Šuma: trake i glavna zelena */
+  --color-green-700: #1f5c3c;
+  --color-green-800: #14432a;
+  --color-green-900: #0f3320;
+  --color-green-950: #092216;
+
+  /* Žig: narandžasta rezervisana za upis (dugme ＋ i brzi unos) */
+  --color-zig-50: #fcede5;
+  --color-zig-100: #f9dccd;
+  --color-zig-300: #eea37e;
+  --color-zig-400: #e07a49;
+  --color-zig-600: #c94a17;
+  --color-zig-700: #a83c10;
+  --color-zig-900: #54200a;
+  --color-zig-950: #321205;
+
+  /* Kora: Teren (odvojeno od narandžaste za upis) */
+  --color-kora-50: #f6efe7;
+  --color-kora-100: #efe2d3;
+  --color-kora-200: #dfc5a8;
+  --color-kora-300: #cda67c;
+  --color-kora-500: #8a5a2b;
+  --color-kora-700: #6b4320;
+  --color-kora-800: #573618;
+  --color-kora-900: #3d2610;
+  --color-kora-950: #26170a;
+
   --shadow-sm: 0 1px 2px 0 rgb(20 45 28 / 0.08), 0 2px 6px -2px rgb(20 45 28 / 0.10);
   --shadow: 0 1px 3px 0 rgb(20 45 28 / 0.10), 0 4px 10px -4px rgb(20 45 28 / 0.12);
 }
 
 :root {
-  --background: #dfe7e1;
-  --foreground: #141b16;
+  --background: #eef1ea;
+  --foreground: #17221b;
   --surface: #ffffff;
   --border: #d8e0da;
   --text-muted: #526b5c;
@@ -54,6 +81,7 @@ body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
+  font-variant-numeric: tabular-nums;
 }
 
 /* Kartice (bijela površina s okvirom) dobiju elevaciju i kad stranica nije navela sjenu.
@@ -111,6 +139,8 @@ body {
 }
 [data-tema] :is(button, a):is(.bg-green-700, .bg-green-600):hover:not(:disabled) { filter: brightness(0.92); }
 [data-tema] :is(button, a).border-gray-300 { border-radius: var(--t-b-radius); }
+/* dugme ＋ Upiši ima vlastitu boju u editoru */
+[data-tema] .tema-upis { background-color: var(--t-u); }
 
 /* Štampa: browser zaglavlje/podnožje (naslov, datum, link stranice, broj strane) ispisuje se
    u margini papira — bez margine nema ni njih. Marginu od 10 mm daje sadržaj; "clone" je

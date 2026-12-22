@@ -1,12 +1,13 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Fragment, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { db, collection, query, onUnosiChanges } from "@/lib/firebase";
 import { getDocs, limit } from "firebase/firestore";
 import { VERSION } from "@/lib/version";
 import { useAuth } from "@/context/AuthContext";
 import { navFor, jeAktivna, type NavItem } from "@/lib/nav";
+import { useBrziUnos } from "@/context/BrziUnosContext";
 import { korisniciOpseg } from "@/lib/db";
 import { useSumarije } from "@/hooks/useSumarije";
 import { aktivniOpseg, jeSuperAdmin, kratkiNaziv, ulogaLabel } from "@/lib/sumarija";
@@ -282,7 +283,7 @@ function TopMore({ items, path }: { items: NavItem[]; path: string }) {
   );
 }
 
-function BottomBar({ items, more, path }: { items: NavItem[]; more: NavItem[]; path: string }) {
+function BottomBar({ items, more, path, onUpisi }: { items: NavItem[]; more: NavItem[]; path: string; onUpisi?: () => void }) {
   const [open, setOpen] = useState(false);
   const moreActive = more.some((m) => jeAktivna(path, m));
 
@@ -333,14 +334,25 @@ function BottomBar({ items, more, path }: { items: NavItem[]; more: NavItem[]; p
       <nav aria-label="Glavna navigacija"
         className="tema-donja md:hidden fixed inset-x-0 bottom-0 z-[70] bg-white/95 dark:bg-gray-950/95 backdrop-blur border-t border-gray-200 dark:border-gray-800 flex print:hidden"
         style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}>
-        {items.map((it) => {
+        {items.map((it, i) => {
           const active = jeAktivna(path, it) && !open;
           return (
-            <Link key={it.href} href={it.href} className={cell(active)} aria-current={active ? "page" : undefined}>
-              {active && indicator}
-              <Icon name={it.icon} className="w-[22px] h-[22px]" strokeWidth={active ? 2.2 : 1.8} />
-              {it.short ?? it.label}
-            </Link>
+            <Fragment key={it.href}>
+              {/* ＋ stoji u sredini: dvije stavke lijevo, ostalo desno */}
+              {i === 2 && onUpisi && (
+                <button type="button" onClick={onUpisi} className="relative flex flex-1 flex-col items-center justify-end gap-0.5 pb-1.5 text-[10.5px] font-bold text-zig-700 dark:text-zig-400">
+                  <span className="tema-upis absolute -top-5 flex h-13 w-13 items-center justify-center rounded-full border-4 border-[var(--background)] bg-zig-600 text-white shadow-md">
+                    <Icon name="plus" className="h-6 w-6" strokeWidth={2.6} />
+                  </span>
+                  Upiši
+                </button>
+              )}
+              <Link href={it.href} className={cell(active)} aria-current={active ? "page" : undefined}>
+                {active && indicator}
+                <Icon name={it.icon} className="w-[22px] h-[22px]" strokeWidth={active ? 2.2 : 1.8} />
+                {it.short ?? it.label}
+              </Link>
+            </Fragment>
           );
         })}
         {more.length > 0 && (
@@ -394,13 +406,13 @@ const SIRINA_SADRZAJA = 1400;
  * Koliko linkova stane u gornju traku uz logo i korisnički meni; ostali idu u "Više".
  * Širine su procjena po dužini naziva (text-xs), uz rezervu, pa dugo ime korisnika ne može preklopiti linkove.
  */
-function koliko(stavke: readonly NavItem[], prozor: number, imeKorisnika: string): number {
+function koliko(stavke: readonly NavItem[], prozor: number, imeKorisnika: string, dodatno: number): number {
   const sadrzaj = Math.min(prozor, SIRINA_SADRZAJA) - 32;
   const logo = 34 + (prozor >= 1280 ? 90 : 0);
   // avatar + ime (najviše 140px) + strelica i razmaci; ispod 640px ime se ne prikazuje
   const korisnik = prozor >= 640 ? 76 + Math.min(imeKorisnika.length * 7.2, 140) : 60;
   const razmaci = 3 * 12 + 1;
-  const slobodno = sadrzaj - logo - korisnik - razmaci - 16;
+  const slobodno = sadrzaj - logo - korisnik - razmaci - 16 - dodatno;
   const sirinaLinka = (l: NavItem) => l.label.length * 5.9 + 26;
   const ukupno = stavke.reduce((z, l) => z + sirinaLinka(l), 0);
   if (ukupno <= slobodno) return stavke.length;
@@ -421,6 +433,7 @@ export default function Nav() {
   const status = useConnectionStatus();
   const { session } = useAuth();
   const toast = useNewEntryNotifier();
+  const { mozeUpisati, otvori } = useBrziUnos();
 
   if (!session) return null;
 
@@ -428,7 +441,7 @@ export default function Nav() {
   const more = nav.all.filter((l) => !nav.primary.includes(l));
   const current = nav.all.find((l) => jeAktivna(path, l));
   const desktopAll = nav.all;
-  const vidljivo = koliko(desktopAll, sirina, session.fullName || session.ime);
+  const vidljivo = koliko(desktopAll, sirina, session.fullName || session.ime, mozeUpisati ? 100 : 0);
   const uTrakli = desktopAll.slice(0, vidljivo);
   const uVise = desktopAll.slice(vidljivo);
 
@@ -454,11 +467,17 @@ export default function Nav() {
             {uVise.length > 0 && <TopMore items={uVise} path={path} />}
           </div>
 
+          {mozeUpisati && (
+            <button type="button" onClick={() => otvori()}
+              className="tema-upis hidden md:inline-flex flex-shrink-0 items-center gap-1.5 rounded-lg bg-zig-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-zig-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-white">
+              <Icon name="plus" className="h-3.5 w-3.5" strokeWidth={2.6} />Upiši
+            </button>
+          )}
           <UserMenu status={status} />
         </div>
         <SumarijaTraka />
       </nav>
-      <BottomBar items={nav.primary} more={more} path={path} />
+      <BottomBar items={nav.primary} more={more} path={path} onUpisi={mozeUpisati ? () => otvori() : undefined} />
     </>
   );
 }

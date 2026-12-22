@@ -22,6 +22,9 @@ import { Delta } from "@/components/Delta";
 import { useUnosiRefresh } from "@/hooks/useUnosiRefresh";
 import { vrsta } from "@/lib/vrste";
 import { jeRadniDan, praznik } from "@/lib/praznici";
+import { DanasUpis, SedmicaTraka, ZbirKartica } from "@/components/Danas";
+import { OdjelPlocica } from "@/components/OdjelPlocica";
+import { useBrziUnos } from "@/context/BrziUnosContext";
 import { goPeriod, iskoristenoDanaGO, type GoPeriod } from "@/lib/godisnji";
 
 export default function Home() {
@@ -73,8 +76,12 @@ export default function Home() {
       getZadnjiDanPoProjektantu(ids).then(kad(setZadnji)).catch(pad);
       if (isWorker && ids) {
         const idSet = new Set(ids);
-        getUnosiZaMjesec(now.getFullYear(), now.getMonth() + 1)
-          .then((u) => kad(setMjesecUnosi)(u.filter((x) => idSet.has(x.inzinjerId)))).catch(pad);
+        // i prošli mjesec: sedmica na prijelazu i prijedlog "kao zadnji put" na početku mjeseca
+        const prije = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+        Promise.all([
+          getUnosiZaMjesec(prije.getFullYear(), prije.getMonth() + 1),
+          getUnosiZaMjesec(now.getFullYear(), now.getMonth() + 1),
+        ]).then(([a, b]) => kad(setMjesecUnosi)([...new Map([...a, ...b].map((x) => [x.id, x])).values()].filter((x) => idSet.has(x.inzinjerId)))).catch(pad);
         getGodisnjiUnosi(session.userId).then(kad(setGoUnosi)).catch(pad);
       }
     });
@@ -100,9 +107,7 @@ export default function Home() {
   const primarne = new Set(nav.primary.map((l) => l.href));
   const linkovi = nav.all.filter((l) => l.href !== "/" && !primarne.has(l.href));
   const nazivOpsega = sumarije.find((x) => x.id === sumarijaId)?.naziv;
-  const opsegOpis = isWorker
-    ? "Vidiš samo svoje unose i izvještaje"
-    : sektor
+  const opsegOpis = sektor
       ? `Pregled cijelog sektora · ${sumarije.length} ${sumarije.length === 1 ? "šumarija" : "šumarije"} · ${brojProjektanata(projektanti.length)}`
       : `${jeSuperAdmin(session) ? "Pregled" : "Tvoj tim"}: ${nazivOpsega ? kratkiNaziv(nazivOpsega) : "šumarija"} · ${brojProjektanata(projektanti.length)}`;
   const { doDana } = prosliMjesecDoDanas(danasD);
@@ -110,17 +115,14 @@ export default function Home() {
   const danasStr = localDateStr(danasD);
   const goPer = goPeriod(danasD.getFullYear(), danasD.getMonth() + 1);
   const imaGoUgovor = !!(korisnik?.goDanaPoUgovoru?.[String(goPer.godina)] ?? 0);
-  const danasUpisan = isWorker && zadnji
-    ? Object.values(zadnji).some((z) => z.datum === danasStr)
-    : null;
   const granicaKasni = prethodniRadniDan(danasD);
-  const kasniBroj = !isWorker && zadnji && projektanti.length > 0
+  const kasniBroj = zadnji && projektanti.length > 0
     ? projektanti.filter((k) => (zadnji[k.id]?.datum ?? "") < granicaKasni).length
     : null;
 
   const sekcijaRezime = (
     <section aria-labelledby="rezime-naslov">
-      <SectionTitle id="rezime-naslov" title={isWorker ? "Moj učinak" : sektor ? "Ukupni učinak — cijeli sektor" : `Ukupni učinak — ${nazivOpsega ? kratkiNaziv(nazivOpsega) : "svi projektanti"}`} meta={mesec} />
+      <SectionTitle id="rezime-naslov" title={sektor ? "Ukupni učinak — cijeli sektor" : `Ukupni učinak — ${nazivOpsega ? kratkiNaziv(nazivOpsega) : "svi projektanti"}`} meta={mesec} />
       {rezime ? (
         <>
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
@@ -188,6 +190,54 @@ export default function Home() {
     </section>
   );
 
+  const upozorenjeGreske = greska && (
+    <div role="status" className="rounded-lg px-4 py-2.5 text-sm border bg-amber-50 dark:bg-amber-950 border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-200">
+      Dio podataka nije učitan — provjeri internet. Stranica se osvježava sama kad veza proradi.
+    </div>
+  );
+
+  if (isWorker) {
+    const prava = PRAVA.filter((pr) => session[pr.kljuc]);
+    return (
+      <div className="space-y-4">
+        <header className="flex flex-wrap items-end justify-between gap-2">
+          <div>
+            <p className="text-[13px] text-gray-500 dark:text-gray-400">{fmtDateLong(danasStr)}</p>
+            <h1 className="text-2xl font-bold tracking-tight text-gray-900 dark:text-gray-50">{session.fullName || session.ime}</h1>
+          </div>
+          {prava.length > 0 && (
+            <div className="flex flex-wrap gap-1.5">
+              {prava.map((pr) => (
+                <Link key={pr.kljuc} href={pr.href} title={pr.opis}
+                  className="inline-flex items-center gap-1 rounded-full border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 px-3 py-1 text-xs font-semibold text-green-800 dark:text-green-300">
+                  {pr.naziv}<Icon name="arrow" className="h-3 w-3" />
+                </Link>
+              ))}
+            </div>
+          )}
+        </header>
+
+        {upozorenjeGreske}
+
+        <div className="grid items-start gap-4 lg:grid-cols-2">
+          <div className="space-y-4">
+            <DanasUpis unosi={mjesecUnosi} />
+            <SedmicaTraka unosi={mjesecUnosi} />
+            <ZbirKartica unosi={mjesecUnosi} mjesec={rezime} />
+            <PodsjetnikNeunesenih unosi={mjesecUnosi} danas={danasD} />
+            <ObavijestGO korisnik={korisnik} period={goPer} />
+          </div>
+          <div className="space-y-6">
+            <MojMjesec unosi={mjesecUnosi} danas={danasD} href={nav.cta.href} />
+            {imaGoUgovor && korisnik && <MojGO korisnik={korisnik} unosi={goUnosi} period={goPer} />}
+            {sekcijaPlan}
+          </div>
+        </div>
+        {sekcijaOdjeli}
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-8">
       <header className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-green-700 via-green-800 to-green-950 text-white shadow-sm ring-1 ring-green-950/20">
@@ -200,17 +250,6 @@ export default function Home() {
             <p className="mt-1 text-sm text-green-100/90">{opsegOpis}</p>
             <div className="mt-2.5 flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-1 text-xs font-medium text-green-50 ring-1 ring-white/15">{uloga}</span>
-              {isWorker && PRAVA.filter((pr) => session[pr.kljuc]).map((pr) => (
-                <Link key={pr.kljuc} href={pr.href} title={pr.opis}
-                  className="inline-flex items-center gap-1 rounded-full bg-sky-300/20 px-2.5 py-1 text-xs font-medium text-sky-50 ring-1 ring-sky-200/30 hover:bg-sky-300/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-white">
-                  {pr.naziv}<Icon name="arrow" className="h-3 w-3" />
-                </Link>
-              ))}
-              {isWorker && danasUpisan !== null && jeRadniDan(danasStr) && (
-                danasUpisan
-                  ? <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-400/20 px-2.5 py-1 text-xs font-medium text-emerald-50 ring-1 ring-emerald-300/30">✓ Današnji dan je upisan</span>
-                  : <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-400/20 px-2.5 py-1 text-xs font-medium text-amber-50 ring-1 ring-amber-300/30">Današnji dan još nije upisan</span>
-              )}
               {kasniBroj !== null && (
                 kasniBroj === 0
                   ? <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-400/20 px-2.5 py-1 text-xs font-medium text-emerald-50 ring-1 ring-emerald-300/30">✓ Svi projektanti ažurni</span>
@@ -227,38 +266,17 @@ export default function Home() {
         </div>
       </header>
 
-      {greska && (
-        <div role="status" className="rounded-lg px-4 py-2.5 text-sm border bg-amber-50 dark:bg-amber-950 border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-200">
-          Dio podataka nije učitan — provjeri internet. Stranica se osvježava sama kad veza proradi.
-        </div>
-      )}
-
-      {isWorker && <PodsjetnikNeunesenih unosi={mjesecUnosi} danas={danasD} />}
-
-      {isWorker && <ObavijestGO korisnik={korisnik} period={goPer} />}
+      {upozorenjeGreske}
 
       {sektor && (
         <SumarijeKartice redovi={poSumarijama} zadnji={zadnji} onOtvori={setSumarija} />
       )}
 
-      {isWorker
-        ? <MojZadnjiDan zadnji={zadnji} />
-        : <ZadnjiDanTim zadnji={zadnji} projektanti={projektanti} sumarije={sektor ? sumarije : undefined} bezAkcije={jeSuperAdmin(session)} />}
+      <ZadnjiDanTim zadnji={zadnji} projektanti={projektanti} sumarije={sektor ? sumarije : undefined} bezAkcije={jeSuperAdmin(session)} />
 
-      {isWorker && (
-        <div className={`grid gap-6 ${imaGoUgovor ? "lg:grid-cols-[3fr_2fr]" : ""} items-start`}>
-          <MojMjesec unosi={mjesecUnosi} danas={danasD} href={nav.cta.href} />
-          {imaGoUgovor && korisnik && <MojGO korisnik={korisnik} unosi={goUnosi} period={goPer} />}
-        </div>
-      )}
-
-      {isWorker ? (
-        <>{sekcijaRezime}{sekcijaPlan}{sekcijaOdjeli}{sekcijaBrzi}</>
-      ) : (
-        // admin: aktivnost po odjelima odmah ispod zadnjih dana, plan doznake na kraju
-        // sektor: odjeli i plan svih šumarija u jednoj listi nisu pregledni — dostupni su po odabiru šumarije
-        sektor ? <>{sekcijaRezime}{sekcijaBrzi}</> : <>{sekcijaOdjeli}{sekcijaRezime}{sekcijaBrzi}{sekcijaPlan}</>
-      )}
+      {/* admin: aktivnost po odjelima ispod zadnjih dana, plan doznake na kraju;
+          sektor: odjeli i plan svih šumarija u jednoj listi nisu pregledni — dostupni su po odabiru šumarije */}
+      {sektor ? <>{sekcijaRezime}{sekcijaBrzi}</> : <>{sekcijaOdjeli}{sekcijaRezime}{sekcijaBrzi}{sekcijaPlan}</>}
     </div>
   );
 }
@@ -518,24 +536,6 @@ const PRAVA = [
   { kljuc: "izvjestaji", naziv: "Izvještaji svih", href: "/sihtarica", opis: "Vidi sedmični i mjesečni izvještaj svih projektanata" },
 ] as const;
 
-function MojZadnjiDan({ zadnji }: { zadnji: Record<string, ZadnjiDan> | null }) {
-  if (!zadnji) return null;
-  // legacy inzinjer id-evi daju više ključeva — uzima se najnoviji dan
-  const z = Object.values(zadnji).reduce<ZadnjiDan | null>((a, b) => (!a || b.datum > a.datum ? b : a), null);
-  return (
-    <section aria-labelledby="zadnji-naslov">
-      <SectionTitle id="zadnji-naslov" title="Zadnji uneseni dan" meta={z ? danLabel(z.datum, new Date()) : undefined} />
-      <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 px-4 py-3">
-        {z ? (
-          <div className="flex flex-wrap gap-1.5">{z.unosi.map((u) => <VrstaBadge key={u.id} u={u} />)}</div>
-        ) : (
-          <p className="text-sm text-gray-500 dark:text-gray-400">Nema unosa u zadnjih {DANA_UNAZAD} dana.</p>
-        )}
-      </div>
-    </section>
-  );
-}
-
 const bojaTrake = (pct: number) =>
   pct >= 100 ? "bg-green-700 dark:bg-green-500" : pct >= 75 ? "bg-emerald-500" : pct >= 50 ? "bg-amber-500" : "bg-orange-400";
 
@@ -735,6 +735,7 @@ function MojMjesec({ unosi, danas, href }: { unosi: UnosRada[] | null; danas: Da
 
 /** Konkretni datumi koji fale, s vezom na unos za taj dan; ne prikazuje se dok se podaci ne učitaju ili kad je sve upisano */
 function PodsjetnikNeunesenih({ unosi, danas }: { unosi: UnosRada[] | null; danas: Date }) {
+  const { otvori } = useBrziUnos();
   if (!unosi) return null;
   const fali = nedostajuciRadniDani(unosi, danas);
   if (fali.length === 0) return null;
@@ -749,10 +750,10 @@ function PodsjetnikNeunesenih({ unosi, danas }: { unosi: UnosRada[] | null; dana
       </p>
       <div className="mt-2 flex flex-wrap gap-1.5">
         {prikazani.map((d) => (
-          <Link key={d} href={`/unos?datum=${d}`}
+          <button key={d} type="button" onClick={() => otvori(d)}
             className="rounded-lg border border-amber-300 dark:border-amber-700 bg-white dark:bg-gray-900 px-2.5 py-1 text-xs font-semibold text-amber-900 dark:text-amber-200 tabular-nums hover:bg-amber-100 dark:hover:bg-amber-900/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-600">
             {DANI_KRATKO[uDatum(d).getDay()]} {Number(d.slice(8, 10))}.{Number(d.slice(5, 7))}.
-          </Link>
+          </button>
         ))}
         {fali.length > PRIKAZ && <span className="self-center text-xs text-amber-800 dark:text-amber-300">+ još {fali.length - PRIKAZ} ranijih</span>}
       </div>
@@ -833,8 +834,7 @@ function OdjelCard({ odjel }: { odjel: OdjelMjesecRezime }) {
       aria-label={`Pregled odjela ${odjel.gj} / ${odjel.broj}`}>
       <div className="flex items-start gap-1 min-w-0">
         <div className="min-w-0 flex-1">
-          <div className="text-[10px] font-semibold uppercase tracking-wider text-gray-400 dark:text-gray-500 truncate leading-snug">{odjel.gj}</div>
-          <div className="text-xl font-extrabold font-mono tabular-nums leading-tight text-gray-900 dark:text-gray-50">{odjel.broj}</div>
+          <OdjelPlocica broj={odjel.broj} gj={odjel.gj} mala />
         </div>
         <Icon name="arrow" className="mt-0.5 w-3.5 h-3.5 flex-shrink-0 text-gray-300 dark:text-gray-600 group-hover:text-green-700 dark:group-hover:text-green-400 transition-colors" />
       </div>

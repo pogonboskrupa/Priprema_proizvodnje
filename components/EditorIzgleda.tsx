@@ -128,6 +128,7 @@ export function EditorIzgleda({ toast }: { toast: (msg: string) => void }) {
             <div className="grid gap-4 sm:grid-cols-2">
               <BojaPolje id="b-pozadina" label="Boja dugmeta" value={forma.dugmad.pozadina} onChange={(v) => setDugmad({ pozadina: v })} />
               <BojaPolje id="b-tekst" label="Boja slova" value={forma.dugmad.tekst} onChange={(v) => setDugmad({ tekst: v })} />
+              <BojaPolje id="b-upis" label="Dugme ＋ Upiši" value={forma.dugmad.upis} onChange={(v) => setDugmad({ upis: v })} />
               <ProvidnostPolje id="b-prov" value={forma.dugmad.providnost} onChange={(v) => setDugmad({ providnost: v })} />
             </div>
             <Izbor label="Oblik (dugmad i stavke gornje trake)" opcije={OBLICI} value={forma.dugmad.oblik} onChange={(v) => setDugmad({ oblik: v })} />

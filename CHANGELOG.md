@@ -13,6 +13,20 @@ Gdje promijeniti verziju: `lib/version.ts`, konstanta `VERSION`.
 
 ---
 
+## [1.9.2] — 2026-12-22
+
+### Redizajn, faza 1 (temelj)
+- Nova paleta: tamnija "šumska" zelena za trake i dugmad, svjetlija "papirna" podloga, narandžasta rezervisana za upis; Teren je sada smeđ
+- **Pločica odjela** (veliki broj + GJ) u brzom unosu, na ekranu "Danas" i u karticama odjela na Početnoj
+- Brojevi u bosanskom zapisu (2.466 · 4,4) i na uređajima koji nemaju bosanske postavke; datumi dd.MM.yyyy
+- Cifre iste širine u cijeloj aplikaciji
+
+### Redizajn, faza 2 (projektant)
+- **Početna → "Danas":** današnji upis (s prijedlogom "kao zadnji put"), traka sedmice (dodir na dan otvara upis), zbir ha / stabala / km vlake za sedmicu ili mjesec, dani koji fale, mjesec i GO
+- **Brzi unos** (dugme **＋ Upiši** u donjoj traci i u gornjem meniju): vrsta, odjel kao pločica, veliki − / + za brojeve, ista pravila kao Unos rada; dostupan projektantima i vodećim projektantima
+- **Donja traka projektanta:** Danas · Šihtarica · ＋ · Izvještaji · Više (Kalendar i Unos rada su pod "Više"); operater: Danas · Učinak · ＋ · Šihtarica
+- Editor: novo polje boje "Dugme ＋ Upiši"
+
 ## [1.9.1] — 2026-12-22
 
 - **Odjeli i Plan doznake:** klik na zaglavlje kolone sortira odjele (uzlazno → silazno → zadani redoslijed), unutar svake gospodarske jedinice. Odjeli: broj, površina, projektant, doznaka, vlake, zadnji rad, projektanti, unosi. Plan doznake: odjel, ha, plan i realizacija (četinari, lišćari), napredak.

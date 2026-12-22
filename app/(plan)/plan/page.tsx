@@ -5,7 +5,7 @@ import { useAuth } from "@/context/AuthContext";
 import { SortTh, sortiraj, type SortStanje } from "@/components/SortTh";
 import { useRouter } from "next/navigation";
 import type { Odjel } from "@/lib/types";
-import { parseDecimal } from "@/lib/format";
+import { parseDecimal, fmtFiksno } from "@/lib/format";
 import { godineEvidencije } from "@/lib/godine";
 import { odjelZaGodinu, imaPodatke } from "@/lib/plan-sjece";
 
@@ -66,7 +66,7 @@ function zbir(os: readonly Odjel[]): Zbir {
   return z;
 }
 
-const fmtM3 = (n: number) => (n > 0 ? n.toLocaleString("bs-BA") : "–");
+const fmtM3 = (n: number) => (n > 0 ? n.toLocaleString("de-DE") : "–");
 
 /** Akcent GJ je tamna boja pa je u tamnoj temi nečitljiv kao tekst — miješa se s bojom teksta teme */
 const citljivo = (accent: string) => `color-mix(in srgb, ${accent} 38%, var(--text))`;
@@ -93,7 +93,7 @@ function UkupnoRed({ z, naslov, podnaslov, boja, glavni = false }: {
         <div style={{ textTransform: "uppercase", letterSpacing: ".05em", fontSize: glavni ? 13 : 12, color: akcent }}>Ukupno</div>
         {podnaslov && <div style={{ fontSize: 10, fontWeight: 600, color: "var(--muted)", textTransform: "uppercase", letterSpacing: ".03em" }}>{podnaslov}</div>}
       </td>
-      <td style={num}>{z.ha.toFixed(2)}</td>
+      <td style={num}>{fmtFiksno(z.ha, 2)}</td>
       <td className="grp-start" style={num}>{fmtM3(z.planCet)}</td>
       <td style={{ ...num, color: "var(--cet)" }}>{fmtM3(z.realCet)}</td>
       <td className="grp-start" style={num}>{fmtM3(z.planLis)}</td>
@@ -112,7 +112,7 @@ function Progress({ value, color }: { value: number; color: string }) {
         <div style={{ height: "100%", width: `${w}%`, borderRadius: 4, background: color, transition: "width .4s ease" }} />
       </div>
       <span style={{ fontSize: 12, color: value >= 100 ? "var(--done)" : "var(--muted)", minWidth: 52, whiteSpace: "nowrap", textAlign: "right", fontVariantNumeric: "tabular-nums", fontWeight: 700 }}>
-        {value >= 100 ? "✓ 100%" : `${value.toFixed(0)}%`}
+        {value >= 100 ? "✓ 100%" : `${fmtFiksno(value, 0)}%`}
       </span>
     </div>
   );
@@ -188,8 +188,8 @@ export default function PlanPage() {
   const pct = totPlan > 0 ? Math.min((totReal / totPlan) * 100, 100) : 0;
   const groups = groupByGj(odjeli);
 
-  const fmt = (n: number) => n > 0 ? n.toLocaleString("bs-BA") : "–";
-  const fmtN = (n: number) => n.toLocaleString("bs-BA");
+  const fmt = (n: number) => n > 0 ? n.toLocaleString("de-DE") : "–";
+  const fmtN = (n: number) => n.toLocaleString("de-DE");
 
   if (loading || !session) return null;
 
@@ -276,7 +276,7 @@ export default function PlanPage() {
               Plan doznake {year}
             </div>
             <div style={{ fontSize: 13, color: "var(--muted)", marginTop: 4 }}>
-              {groups.length} {groups.length === 1 ? "gospodarska jedinica" : "gospodarskih jedinica"} · {odjeli.length} odjela · {zUkupno.ha.toFixed(2)} ha
+              {groups.length} {groups.length === 1 ? "gospodarska jedinica" : "gospodarskih jedinica"} · {odjeli.length} odjela · {fmtFiksno(zUkupno.ha, 2)} ha
             </div>
           </div>
           <div role="group" aria-label="Godina" style={{ marginLeft: "auto", display: "inline-flex", gap: 2, padding: 3, borderRadius: 10, background: "var(--th-bg)" }}>
@@ -300,7 +300,7 @@ export default function PlanPage() {
             <div className="kartica-naslov">Godišnji napredak</div>
             <div style={{ display: "flex", alignItems: "baseline", gap: 8, marginTop: 8 }}>
               <span className="baskerville" style={{ fontSize: 40, fontWeight: 700, lineHeight: 1, fontVariantNumeric: "tabular-nums", color: bojaNapretka(pct) }}>
-                {pct.toFixed(1)}%
+                {fmtFiksno(pct, 1)}%
               </span>
             </div>
             <div style={{ background: "var(--track)", borderRadius: 5, height: 10, overflow: "hidden", margin: "12px 0 8px" }}>
@@ -357,7 +357,7 @@ export default function PlanPage() {
                               {gjOdjeli.length} odjela
                             </span>
                             <span className="chip" style={{ background: "rgba(0,0,0,.06)", color: "var(--muted)" }}>
-                              {zg.ha.toFixed(2)} ha
+                              {fmtFiksno(zg.ha, 2)} ha
                             </span>
                             {gjPlan > 0 && (
                               <span className="chip" style={{ background: "rgba(0,0,0,.06)", color: "var(--muted)" }}>
@@ -366,7 +366,7 @@ export default function PlanPage() {
                             )}
                             {gjPlan > 0 && (
                               <span className="chip" style={{ background: color.header, color: citljivo(color.accent), outline: `1px solid ${color.border}` }}>
-                                {gjPct.toFixed(0)}%
+                                {fmtFiksno(gjPct, 0)}%
                               </span>
                             )}
                           </div>
@@ -401,7 +401,7 @@ export default function PlanPage() {
                             </>
                           ) : (
                             <>
-                              <td style={{ textAlign: "right", color: "var(--muted)", fontVariantNumeric: "tabular-nums" }}>{(Number(o.povrsina) || 0).toFixed(2)}</td>
+                              <td style={{ textAlign: "right", color: "var(--muted)", fontVariantNumeric: "tabular-nums" }}>{fmtFiksno(Number(o.povrsina) || 0, 2)}</td>
                               <td className="grp-start" style={{ textAlign: "right", fontVariantNumeric: "tabular-nums", color: o.plan_cet ? "var(--text)" : "var(--muted)" }}>{fmt(o.plan_cet || 0)}</td>
                               <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums", fontWeight: 700, color: o.real_cet ? "var(--cet)" : "var(--muted)" }}>{fmt(o.real_cet || 0)}</td>
                               <td className="grp-start" style={{ textAlign: "right", fontVariantNumeric: "tabular-nums", color: o.plan_lis ? "var(--text)" : "var(--muted)" }}>{fmt(o.plan_lis || 0)}</td>
@@ -434,7 +434,7 @@ export default function PlanPage() {
 
 function VrstaKartica({ naslov, boja, plan, real }: { naslov: string; boja: string; plan: number; real: number }) {
   const p = plan > 0 ? Math.min((real / plan) * 100, 100) : 0;
-  const n = (v: number) => v.toLocaleString("bs-BA");
+  const n = (v: number) => v.toLocaleString("de-DE");
   return (
     <div className="kartica">
       <div className="kartica-naslov">
@@ -458,7 +458,7 @@ function VrstaKartica({ naslov, boja, plan, real }: { naslov: string; boja: stri
       <div style={{ background: "var(--track)", borderRadius: 4, height: 6, overflow: "hidden", margin: "14px 0 6px" }}>
         <div style={{ height: "100%", width: `${p.toFixed(1)}%`, background: boja, borderRadius: 4, transition: "width .6s ease" }} />
       </div>
-      <div style={{ fontSize: 12, color: "var(--muted)", textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{plan > 0 ? `${p.toFixed(1)}%` : "nema plana"}</div>
+      <div style={{ fontSize: 12, color: "var(--muted)", textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{plan > 0 ? `${fmtFiksno(p, 1)}%` : "nema plana"}</div>
     </div>
   );
 }

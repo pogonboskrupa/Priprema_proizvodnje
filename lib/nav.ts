@@ -14,6 +14,7 @@ export interface NavItem {
 
 const I = {
   pocetna: { href: "/", label: "Početna", desc: "Pregled mjeseca", icon: "home" },
+  danas: { href: "/", label: "Danas", desc: "Današnji upis i zbir", icon: "sun" },
   unos: { href: "/unos", label: "Unos rada", short: "Unos", desc: "Doznaka, vlaka, teren i odsustva", icon: "pencil" },
   unosUcinka: { href: "/unos-ucinka", label: "Unos učinka", short: "Učinak", desc: "Dnevni unos za sve projektante", icon: "users" },
   izvjestaji: { href: "/izvjestaji", label: "Izvještaji", desc: "Sedmično, mjesečno i godišnje", icon: "chart" },
@@ -42,7 +43,8 @@ export function navFor(ses: Pick<Session, "role" | "operater" | "sihter" | "suma
   if (ses?.role === "admin" && ses.sumarijaId) {
     return {
       all: [I.pocetna, I.unos, I.unosUcinka, I.izvjestaji, I.statistika, I.kalendar, I.sihtarica, I.planDoznake, I.elaborat, I.pomocniRadnici, I.postavke],
-      primary: [I.pocetna, I.unos, I.unosUcinka, I.sihtarica],
+      // "Unos" je na dugmetu ＋ u donjoj traci
+      primary: [I.pocetna, I.unosUcinka, I.sihtarica],
       cta: I.unos,
     };
   }
@@ -55,17 +57,17 @@ export function navFor(ses: Pick<Session, "role" | "operater" | "sihter" | "suma
     };
   }
   if (ses?.sihter) {
-    const base = [I.pocetna, I.unos, ...(ses.operater ? [I.unosUcinka] : []), I.izvjestaji, I.evidencijaRada, I.sihtarica, I.elaborat, I.mojiOdjeli, I.postavke];
+    const base = [I.danas, I.unos, ...(ses.operater ? [I.unosUcinka] : []), I.izvjestaji, I.evidencijaRada, I.sihtarica, I.elaborat, I.mojiOdjeli, I.postavke];
     return {
       all: base,
-      primary: [I.pocetna, I.unos, I.izvjestaji, I.evidencijaRada],
+      primary: [I.danas, I.evidencijaRada, I.izvjestaji],
       cta: I.unos,
     };
   }
-  const base = [I.pocetna, I.unos, ...(ses?.operater ? [I.unosUcinka] : []), I.izvjestaji, I.kalendar, I.sihtarica, I.elaborat, I.mojiOdjeli, ...(ses?.operater ? [I.pomocniRadnici] : []), I.postavke];
+  const base = [I.danas, I.unos, ...(ses?.operater ? [I.unosUcinka] : []), I.izvjestaji, I.kalendar, I.sihtarica, I.elaborat, I.mojiOdjeli, ...(ses?.operater ? [I.pomocniRadnici] : []), I.postavke];
   return {
     all: base,
-    primary: ses?.operater ? [I.pocetna, I.unos, I.unosUcinka, I.sihtarica] : [I.pocetna, I.unos, I.sihtarica, I.kalendar],
+    primary: ses?.operater ? [I.danas, I.unosUcinka, I.sihtarica] : [I.danas, I.sihtarica, I.izvjestaji],
     cta: I.unos,
   };
 }

@@ -7,7 +7,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useRouter } from "next/navigation";
 import type { Korisnik, Odjel } from "@/lib/types";
 import { ConfirmModal } from "@/components/ConfirmModal";
-import { parseDecimal, cmpOdjel, fmtDate, fmtDateShort, localDateStr } from "@/lib/format";
+import { parseDecimal, cmpOdjel, fmtDate, fmtDateShort, localDateStr, fmtFiksno } from "@/lib/format";
 
 type SortKljuc = "broj" | "povrsina" | "projektant" | "doznaka" | "vlake" | "zadnji" | "proj" | "unosi";
 
@@ -629,7 +629,7 @@ export default function OdjeliPage() {
                     <div className="bg-green-700 px-4 py-2.5 flex items-center justify-between">
                       <span className="text-white font-semibold text-sm">{gj}</span>
                       <span className="text-green-200 text-xs">
-                        {items.length} {items.length === 1 ? "odjel" : "odjela"} · {totalHa.toFixed(2)} ha
+                        {items.length} {items.length === 1 ? "odjel" : "odjela"} · {fmtFiksno(totalHa, 2)} ha
                       </span>
                     </div>
                     <table className="w-full text-sm">
@@ -674,7 +674,7 @@ export default function OdjeliPage() {
                                   onKeyDown={(e) => { if (e.key === "Enter") saveInlineEdit(); if (e.key === "Escape") cancelEdit(); }}
                                   className="w-full border border-blue-400 rounded px-1.5 py-0.5 text-sm text-right bg-white dark:bg-gray-800 dark:text-gray-100 outline-none"
                                 />
-                              ) : (Number(o.povrsina) || 0).toFixed(2)}
+                              ) : fmtFiksno(Number(o.povrsina) || 0, 2)}
                             </td>
                             <td className="px-3 py-2">
                               {(() => {
@@ -774,7 +774,7 @@ export default function OdjeliPage() {
                 .map((o) => (
                   <div key={o.id} className="px-4 py-2.5 flex items-center gap-3 text-sm">
                     <span className="font-mono text-gray-500 dark:text-gray-400">{o.gj} / {o.broj}</span>
-                    <span className="text-xs text-gray-400 dark:text-gray-500 tabular-nums">{(Number(o.povrsina) || 0).toFixed(2)} ha</span>
+                    <span className="text-xs text-gray-400 dark:text-gray-500 tabular-nums">{fmtFiksno(Number(o.povrsina) || 0, 2)} ha</span>
                     <button onClick={() => vratiIzArhive(o)} className="ml-auto text-xs text-green-700 dark:text-green-400 hover:underline">
                       Vrati
                     </button>

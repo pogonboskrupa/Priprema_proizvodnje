@@ -19,6 +19,8 @@ export interface Dugmad {
   providnost: number;
   oblik: Oblik;
   stil: StilDugmeta;
+  /** Boja dugmeta ＋ Upiši i "Sačuvaj" u brzom unosu */
+  upis: string;
 }
 
 export interface Tema {
@@ -32,9 +34,9 @@ export type Teme = Record<string, Tema>;
 
 /** Odgovara izgledu bez teme, da prvo snimanje ne promijeni ništa dok se ne mijenjaju vrijednosti */
 export const ZADANA_TEMA: Tema = {
-  gornja: { pozadina: "#166534", tekst: "#ffffff", aktivno: "#ffffff", providnost: 100 },
-  donja: { pozadina: "#ffffff", tekst: "#64716a", aktivno: "#166534", providnost: 95 },
-  dugmad: { pozadina: "#15803d", tekst: "#ffffff", providnost: 100, oblik: "blago", stil: "puno" },
+  gornja: { pozadina: "#14432a", tekst: "#ffffff", aktivno: "#ffffff", providnost: 100 },
+  donja: { pozadina: "#ffffff", tekst: "#64716a", aktivno: "#14432a", providnost: 95 },
+  dugmad: { pozadina: "#1f5c3c", tekst: "#ffffff", providnost: 100, oblik: "blago", stil: "puno", upis: "#c94a17" },
 };
 
 export const OBLICI: readonly { id: Oblik; naziv: string; radijus: string }[] = [
@@ -112,6 +114,7 @@ export function ocistiTemu(raw: unknown): Tema {
       providnost: posto(d.providnost, z.providnost),
       oblik: izbor(d.oblik, OBLICI, z.oblik),
       stil: izbor(d.stil, STILOVI, z.stil),
+      upis: boja(d.upis, z.upis),
     },
   };
 }
@@ -132,6 +135,7 @@ export function cssVarijable(t: Tema): Record<string, string> {
     blago: { fill: mix(d.pozadina, Math.round(d.providnost * 0.16)), boja: d.pozadina, ring: "none" },
   }[d.stil];
   return {
+    "--t-u": d.upis,
     "--t-g-bg": mix(t.gornja.pozadina, t.gornja.providnost),
     "--t-g-pod": `color-mix(in srgb, ${t.gornja.pozadina} 78%, black)`,
     "--t-g-tekst": t.gornja.tekst,

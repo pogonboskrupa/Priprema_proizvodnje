@@ -76,11 +76,15 @@ export function fmtLastOnline(iso: string | undefined): string {
   const sameDay = d.toDateString() === now.toDateString();
   const yesterday = new Date(now); yesterday.setDate(now.getDate() - 1);
   const wasYesterday = d.toDateString() === yesterday.toDateString();
-  const time = d.toLocaleTimeString("bs-BA", { hour: "2-digit", minute: "2-digit" });
+  const time = d.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
   if (diffMin < 1) return "Upravo";
   if (diffMin < 60) return `${diffMin} min`;
   if (sameDay) return `Danas ${time}`;
   if (wasYesterday) return `Jučer ${time}`;
   if (diffD < 7) return `${diffD} dana · ${time}`;
-  return d.toLocaleDateString("bs-BA", { day: "2-digit", month: "2-digit", year: "numeric" });
+  return d.toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" });
 }
+
+/** Stalan broj decimala u bosanskom zapisu (1.234,50) — za kolone gdje cifre moraju biti poravnate */
+export const fmtFiksno = (n: number, dec = 2): string =>
+  n.toLocaleString("de-DE", { minimumFractionDigits: dec, maximumFractionDigits: dec });

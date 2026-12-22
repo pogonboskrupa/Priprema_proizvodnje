@@ -60,7 +60,7 @@ export default function OfflineBanner() {
     <div
       className={`
         fixed z-[80]
-        bottom-[calc(3.6rem+env(safe-area-inset-bottom,0px))]
+        bottom-[calc(5.6rem+env(safe-area-inset-bottom,0px))]
         md:bottom-5 md:right-5 md:left-auto md:translate-x-0
         left-1/2 -translate-x-1/2
         ${cfg.bg} text-white

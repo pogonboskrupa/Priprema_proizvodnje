@@ -10,7 +10,7 @@ import { useSumarije } from "@/hooks/useSumarije";
 type SortKey = "ime" | "prijava" | "online";
 
 const th = "text-left px-3 py-2 text-xs font-medium text-gray-600 dark:text-gray-300";
-const punoVrijeme = (iso?: string) => (iso ? new Date(iso).toLocaleString("bs-BA", { dateStyle: "medium", timeStyle: "short" }) : "");
+const punoVrijeme = (iso?: string) => (iso ? new Date(iso).toLocaleString("de-DE", { dateStyle: "medium", timeStyle: "short" }) : "");
 
 function vrijednost(k: Korisnik, key: SortKey): string {
   if (key === "ime") return k.fullName || k.ime;

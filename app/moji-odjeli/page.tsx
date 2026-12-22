@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { getMojiOdjeliData, getUcinakPoOdjelima, getKorisnik, getKorisnici, updateKorisnik, preuzmiRjesenje, otpustiRjesenje } from "@/lib/db";
 import type { Korisnik, Odjel } from "@/lib/types";
 import { odjelZaGodinu } from "@/lib/plan-sjece";
-import { fmtDateShort } from "@/lib/format";
+import { fmtDateShort, fmtFiksno } from "@/lib/format";
 
 const tekucaGodina = new Date().getFullYear();
 
@@ -318,9 +318,9 @@ export default function MojiOdjeliPage() {
                 {/* Stats — show for all workers in their odjeli, full detail for rješenje holder */}
                 <div className="px-5 py-4">
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-3">
-                    <StatTile label="Stabala" value={stats.stabala.toLocaleString("bs")} unit="kom" />
-                    <StatTile label="Doznaka" value={stats.ha.toFixed(2)} unit="ha" />
-                    <StatTile label="Vlake" value={stats.km.toFixed(2)} unit="km" />
+                    <StatTile label="Stabala" value={stats.stabala.toLocaleString("de-DE")} unit="kom" />
+                    <StatTile label="Doznaka" value={fmtFiksno(stats.ha, 2)} unit="ha" />
+                    <StatTile label="Vlake" value={fmtFiksno(stats.km, 2)} unit="km" />
                     {hasRjesenje && (
                       <StatTile
                         label="Plan ha"
@@ -336,7 +336,7 @@ export default function MojiOdjeliPage() {
                     <div className="space-y-1">
                       <div className="flex justify-between text-xs text-gray-500 dark:text-gray-400">
                         <span>Doznaka ha</span>
-                        <span>{stats.ha.toFixed(2)} / {povrsina} ha</span>
+                        <span>{fmtFiksno(stats.ha, 2)} / {povrsina} ha</span>
                       </div>
                       <div className="h-2 bg-gray-100 dark:bg-gray-700 rounded-full overflow-hidden">
                         <div
@@ -354,12 +354,12 @@ export default function MojiOdjeliPage() {
                     <div className="mt-3 flex gap-4">
                       {planCet > 0 && (
                         <div className="text-xs text-gray-500 dark:text-gray-400">
-                          Plan četinara {tekucaGodina}: <span className="font-semibold text-gray-700 dark:text-gray-200">{planCet.toLocaleString("bs")} m³</span>
+                          Plan četinara {tekucaGodina}: <span className="font-semibold text-gray-700 dark:text-gray-200">{planCet.toLocaleString("de-DE")} m³</span>
                         </div>
                       )}
                       {planLis > 0 && (
                         <div className="text-xs text-gray-500 dark:text-gray-400">
-                          Plan lišćara {tekucaGodina}: <span className="font-semibold text-gray-700 dark:text-gray-200">{planLis.toLocaleString("bs")} m³</span>
+                          Plan lišćara {tekucaGodina}: <span className="font-semibold text-gray-700 dark:text-gray-200">{planLis.toLocaleString("de-DE")} m³</span>
                         </div>
                       )}
                     </div>

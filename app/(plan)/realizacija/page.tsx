@@ -9,7 +9,7 @@ import { VRSTA } from "@/lib/vrste";
 import { godineEvidencije } from "@/lib/godine";
 import { odjelZaGodinu, imaPodatke } from "@/lib/plan-sjece";
 import type { OdjelGodina } from "@/lib/types";
-import { parseDecimal, cmpOdjel } from "@/lib/format";
+import { parseDecimal, cmpOdjel, fmtFiksno } from "@/lib/format";
 import { useUnosiRefresh } from "@/hooks/useUnosiRefresh";
 
 type OdjelRed = Odjel & OdjelGodina;
@@ -30,7 +30,7 @@ const STATUS = {
   zavrseno: { label: "Završeno", dot: "bg-green-600",  pill: "bg-green-50 text-green-800 dark:bg-green-950 dark:text-green-300" },
 } as const;
 
-const fmtM3 = (n: number) => (n > 0 ? n.toLocaleString("bs-BA") : "–");
+const fmtM3 = (n: number) => (n > 0 ? n.toLocaleString("de-DE") : "–");
 
 /** Tanka traka napretka; 100% je tamnozelena, ostalo mirno zeleno */
 function Traka({ p, visina = "h-2", boja }: { p: number; visina?: string; boja?: string }) {
@@ -166,7 +166,7 @@ function RealizacijaTab() {
       <section aria-label="Sažetak" className="rounded-2xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 shadow-sm p-5 grid gap-5 lg:grid-cols-[minmax(0,1.4fr)_repeat(3,minmax(0,1fr))] lg:items-center">
         <div>
           <div className="text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">Napredak realizacije</div>
-          <div className={`mt-1 text-4xl font-bold tabular-nums ${pct >= 100 ? "text-green-700 dark:text-green-400" : "text-gray-900 dark:text-gray-50"}`}>{pct.toFixed(1)}%</div>
+          <div className={`mt-1 text-4xl font-bold tabular-nums ${pct >= 100 ? "text-green-700 dark:text-green-400" : "text-gray-900 dark:text-gray-50"}`}>{fmtFiksno(pct, 1)}%</div>
           <div className="mt-2"><Traka p={pct} visina="h-2.5" /></div>
           <div className="mt-1.5 text-xs text-gray-500 dark:text-gray-400">Završeno <b className="text-gray-700 dark:text-gray-200">{zavrseno}</b> od {odjeli.length} odjela</div>
         </div>
@@ -209,7 +209,7 @@ function RealizacijaTab() {
                 <span className="ml-auto flex items-center gap-2 text-xs tabular-nums text-gray-500 dark:text-gray-400">
                   {fmtM3(gReal)} / {fmtM3(gPlan)} m³
                   <span className="w-24"><Traka p={gPct} visina="h-1.5" /></span>
-                  <b className="w-9 text-right text-gray-700 dark:text-gray-200">{gPct.toFixed(0)}%</b>
+                  <b className="w-9 text-right text-gray-700 dark:text-gray-200">{fmtFiksno(gPct, 0)}%</b>
                 </span>
               )}
             </div>
@@ -249,7 +249,7 @@ function OdjelKartica({ o, period }: { o: OdjelRed; period?: OdjelPeriodRada }) 
       <header className="flex items-start justify-between gap-2 px-4 pt-3.5">
         <div className="min-w-0">
           <div className="text-2xl font-extrabold font-mono tabular-nums leading-tight text-gray-900 dark:text-gray-50">{o.broj}</div>
-          <div className="text-xs text-gray-500 dark:text-gray-400 tabular-nums">{(Number(o.povrsina) || 0).toFixed(2)} ha</div>
+          <div className="text-xs text-gray-500 dark:text-gray-400 tabular-nums">{fmtFiksno(Number(o.povrsina) || 0, 2)} ha</div>
         </div>
         <StatusPil st={st} />
       </header>
@@ -263,7 +263,7 @@ function OdjelKartica({ o, period }: { o: OdjelRed; period?: OdjelPeriodRada }) 
         <div className="flex items-baseline justify-between text-xs mb-1.5">
           <span className="font-semibold text-gray-600 dark:text-gray-300">Ukupno</span>
           <span className="tabular-nums text-gray-500 dark:text-gray-400">
-            <b className="text-gray-900 dark:text-gray-100">{fmtM3(real)}</b> / {fmtM3(plan)} m³ · <b className={p >= 100 ? "text-green-700 dark:text-green-400" : "text-gray-900 dark:text-gray-100"}>{p.toFixed(0)}%</b>
+            <b className="text-gray-900 dark:text-gray-100">{fmtM3(real)}</b> / {fmtM3(plan)} m³ · <b className={p >= 100 ? "text-green-700 dark:text-green-400" : "text-gray-900 dark:text-gray-100"}>{fmtFiksno(p, 0)}%</b>
           </span>
         </div>
         <Traka p={p} />
@@ -381,9 +381,9 @@ function PlanProjektantTab({ session }: { session: { role: string; userId: strin
             <div className={`mt-1 text-4xl font-bold tabular-nums ${totalPct >= 100 ? "text-green-700 dark:text-green-400" : "text-gray-900 dark:text-gray-50"}`}>{totalPlan > 0 ? Math.round(totalPct) : 0}%</div>
             <div className="mt-2"><Traka p={Math.min(totalPct, 100)} visina="h-2.5" /></div>
           </div>
-          <Stat label="Plan ukupno" value={totalPlan.toFixed(1)} unit="ha" />
-          <Stat label="Odrađeno" value={totalDone.toFixed(2)} unit="ha" tone="text-green-700 dark:text-green-400" />
-          <Stat label="Vlake" value={totalKm.toFixed(2)} unit="km" tone="text-amber-700 dark:text-amber-400" />
+          <Stat label="Plan ukupno" value={fmtFiksno(totalPlan, 1)} unit="ha" />
+          <Stat label="Odrađeno" value={fmtFiksno(totalDone, 2)} unit="ha" tone="text-green-700 dark:text-green-400" />
+          <Stat label="Vlake" value={fmtFiksno(totalKm, 2)} unit="km" tone="text-amber-700 dark:text-amber-400" />
         </section>
       )}
 
@@ -445,15 +445,15 @@ function PlanProjektantTab({ session }: { session: { role: string; userId: strin
                           />
                         ) : (
                           <span className={`tabular-nums ${r.planHa === 0 ? "text-gray-300 dark:text-gray-600" : "text-gray-800 dark:text-gray-200 font-medium"}`}>
-                            {r.planHa === 0 ? "–" : r.planHa.toFixed(1)}
+                            {r.planHa === 0 ? "–" : fmtFiksno(r.planHa, 1)}
                           </span>
                         )}
                       </td>
                       <td className="px-4 py-3 text-right tabular-nums font-bold text-green-700 dark:text-green-400">
-                        {r.odradjeno.toFixed(2)}
+                        {fmtFiksno(r.odradjeno, 2)}
                       </td>
                       <td className="px-4 py-3 text-right tabular-nums text-amber-700 dark:text-amber-400">
-                        {r.odradjenoKm > 0 ? r.odradjenoKm.toFixed(2) : <span className="text-gray-300 dark:text-gray-600">–</span>}
+                        {r.odradjenoKm > 0 ? fmtFiksno(r.odradjenoKm, 2) : <span className="text-gray-300 dark:text-gray-600">–</span>}
                       </td>
                       <td className="px-4 py-3">
                         {r.planHa > 0 ? (
@@ -496,9 +496,9 @@ function PlanProjektantTab({ session }: { session: { role: string; userId: strin
                 <tfoot>
                   <tr className="border-t-2 border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-800/70 font-bold">
                     <td className="px-4 py-3 text-xs uppercase tracking-wider text-gray-600 dark:text-gray-300" colSpan={2}>Ukupno ({visibleRows.length})</td>
-                    <td className="px-4 py-3 text-right tabular-nums">{totalPlan.toFixed(1)}</td>
-                    <td className="px-4 py-3 text-right tabular-nums text-green-700 dark:text-green-400">{totalDone.toFixed(2)}</td>
-                    <td className="px-4 py-3 text-right tabular-nums text-amber-700 dark:text-amber-400">{totalKm.toFixed(2)}</td>
+                    <td className="px-4 py-3 text-right tabular-nums">{fmtFiksno(totalPlan, 1)}</td>
+                    <td className="px-4 py-3 text-right tabular-nums text-green-700 dark:text-green-400">{fmtFiksno(totalDone, 2)}</td>
+                    <td className="px-4 py-3 text-right tabular-nums text-amber-700 dark:text-amber-400">{fmtFiksno(totalKm, 2)}</td>
                     <td className="px-4 py-3 text-xs tabular-nums text-gray-600 dark:text-gray-300">{totalPlan > 0 ? `${Math.round(totalPct)}% od plana` : "–"}</td>
                     <td />
                   </tr>
