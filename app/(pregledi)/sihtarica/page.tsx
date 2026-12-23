@@ -360,8 +360,12 @@ export default function SihtaricaPage() {
         </div>
       )}
 
+      {/* Veliki ekrani: dani lijevo, zbirovi desno; na telefonu zbirovi ostaju iznad dana */}
+      <div className="space-y-5 xl:grid xl:grid-cols-[minmax(0,1fr)_23rem] xl:items-start xl:gap-5 xl:space-y-0">
+      <aside aria-label="Zbir mjeseca" className="space-y-5 xl:col-start-2 xl:row-start-1 [@media(min-width:80rem)_and_(min-height:54rem)]:sticky [@media(min-width:80rem)_and_(min-height:54rem)]:top-4 print:static">
+
       {/* Rezime + GO */}
-      <div className="grid gap-3 lg:grid-cols-[1fr_22rem]">
+      <div className="grid gap-3 lg:grid-cols-[1fr_22rem] xl:grid-cols-1">
         <div className="grid grid-cols-3 gap-px rounded-xl overflow-hidden border border-gray-200 dark:border-gray-700 bg-gray-200 dark:bg-gray-700">
           <div className="bg-white dark:bg-gray-900 p-4">
             <div className="text-[11px] uppercase tracking-wide text-gray-500 dark:text-gray-400">Popunjeno</div>
@@ -480,6 +484,9 @@ export default function SihtaricaPage() {
         );
       })()}
 
+      </aside>
+      <div className="min-w-0 space-y-5 xl:col-start-1 xl:row-start-1">
+
       {!loading && <MjesecTraka dani={dani} onPick={otvoriDan} />}
 
       {!loading && prvaGreska && (
@@ -535,6 +542,8 @@ export default function SihtaricaPage() {
       <p className="text-xs text-gray-400 dark:text-gray-500 print:hidden">
         Šihtarica, Unos rada i Unos učinka dijele iste podatke — izmjena na jednom mjestu odmah se vidi na ostalim.
       </p>
+      </div>
+      </div>
 
       {confirm && (
         <ConfirmModal

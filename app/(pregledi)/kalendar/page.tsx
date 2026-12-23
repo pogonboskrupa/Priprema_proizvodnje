@@ -921,10 +921,7 @@ function FmtDani({ n }: { n: number }) {
     <>
       <span className="text-amber-700 dark:text-amber-300">{n}</span>
       {" "}
-      <span
-        className="text-yellow-300 dark:text-yellow-200 text-xs font-semibold"
-        style={{ WebkitTextStroke: "1px black", textStroke: "1px black", paintOrder: "stroke fill" } as React.CSSProperties}
-      >({n * 8}h)</span>
+      <span className="text-xs text-gray-500 dark:text-gray-400">({n * 8}h)</span>
     </>
   );
 }
@@ -1055,8 +1052,10 @@ function PregledEvidencije({
         {isLoading && <span className="ml-3 text-xs text-gray-400 dark:text-gray-500">Učitava se…</span>}
       </div>
 
-      <Tbl rows={projRows} title="Projektanti" ukupno cols={colsProj} />
-      {radnici.length > 0 && <Tbl rows={pmRows} title="Pomoćni radnici" ukupno cols={colsPm} />}
+      <div className="grid items-start gap-5 2xl:grid-cols-2">
+        <Tbl rows={projRows} title="Projektanti" ukupno cols={colsProj} />
+        {radnici.length > 0 && <Tbl rows={pmRows} title="Pomoćni radnici" ukupno cols={colsPm} />}
+      </div>
     </div>
   );
 }

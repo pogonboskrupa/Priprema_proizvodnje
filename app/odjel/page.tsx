@@ -139,7 +139,8 @@ function OdjelPregled() {
       {unosi.length === 0 ? (
         <Poruka tekst={godina === "sve" ? "U ovom odjelu još nema upisane doznake ni vlaka." : `U ${godina}. nema upisane doznake ni vlaka.`} />
       ) : (
-        <>
+        <div className="space-y-6 2xl:grid 2xl:grid-cols-[minmax(0,1fr)_28rem] 2xl:items-start 2xl:gap-5 2xl:space-y-0">
+          <div className="min-w-0 space-y-6">
           <div className="grid gap-4 md:grid-cols-2">
             <FazaKartica
               naslov="Doznaka"
@@ -268,6 +269,8 @@ function OdjelPregled() {
             </Sekcija>
           )}
 
+          </div>
+
           <Sekcija naslov="Dnevnik rada" meta={`${dnevnik.length} ${dnevnik.length === 1 ? "unos" : "unosa"}`}
             akcija={
               <button type="button"
@@ -308,7 +311,7 @@ function OdjelPregled() {
               </button>
             )}
           </Sekcija>
-        </>
+        </div>
       )}
 
       {session.role === "admin" && (

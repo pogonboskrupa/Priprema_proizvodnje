@@ -339,7 +339,7 @@ function ZadnjiDanTim({ zadnji, projektanti }: {
       <SectionTitle id="zadnji-naslov" title="Zadnji uneseni dan"
         meta={brojKasni > 0 ? `${brojKasni} od ${projektanti.length} kasni s unosom` : "svi ažurni"}
         action={<DetaljnoLink href="/tim">Sedmica tima</DetaljnoLink>} />
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-2">
         {poredani.map((k) => <ZadnjiKartica key={k.id} k={k} z={zadnji[k.id]} zakasnio={kasni(k)} danas={danas} />)}
       </div>
       {brojKasni > 0 && (

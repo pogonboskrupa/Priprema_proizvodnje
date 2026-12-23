@@ -31,7 +31,7 @@ export function PregledMatrica({ radnici, kalendar, sihte, danas, cetka, disable
 
   return (
     <div className={`rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 shadow-sm overflow-x-auto select-none ${disabled ? "opacity-60 pointer-events-none" : ""}`}>
-      <table className="border-separate border-spacing-0 text-xs tabular-nums">
+      <table className="w-full border-separate border-spacing-0 text-xs tabular-nums">
         <thead>
           <tr>
             <th scope="col" className={`${stickyCell} z-20 min-w-[8.5rem] max-w-[8.5rem] sm:min-w-[11.5rem] sm:max-w-none px-3 py-2 text-left text-[11px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400 border-b border-b-gray-200 dark:border-b-gray-700`}>

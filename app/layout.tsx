@@ -39,7 +39,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <TemaIzgleda />
           <BrziUnosProvider>
             <Nav />
-            <main className="max-w-[1400px] mx-auto px-4 pt-6 pb-[calc(6rem+env(safe-area-inset-bottom,0px))] md:pb-10">{children}</main>
+            <main className="max-w-[1800px] mx-auto px-4 xl:px-6 pt-6 pb-[calc(6rem+env(safe-area-inset-bottom,0px))] md:pb-10">{children}</main>
           </BrziUnosProvider>
           <InstallBanner />
           <OfflineBanner />

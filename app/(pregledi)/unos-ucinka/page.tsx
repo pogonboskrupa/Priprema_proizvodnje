@@ -85,11 +85,8 @@ function RosterNewRow({
 
   return (
     <div className="px-3 py-3 space-y-2">
-      {/* Name + save button */}
-      <div className="flex items-center justify-between gap-2">
-        <span className="font-medium text-sm text-gray-900 dark:text-gray-100 leading-tight">
-          {displayKorisnik(korisnik)}
-        </span>
+      {/* Save button */}
+      <div className="flex items-center justify-end gap-2 empty:hidden">
         {isReady && (
           <button
             onClick={onSave}
@@ -526,7 +523,7 @@ export default function UnosUcinkaPage() {
       ) : korisnici.length === 0 ? (
         <div className="py-12 text-center text-sm text-gray-400 dark:text-gray-500">Nema projektanata.</div>
       ) : (
-        <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm divide-y divide-gray-100 dark:divide-gray-800">
+        <div className="grid items-start gap-3 md:grid-cols-2 2xl:grid-cols-3">
           {korisnici.map((k) => {
             const entries = existingMap.get(k.id) ?? [];
             const newRow = !danZakljucan && showsNewRow(k.id) && (
@@ -542,15 +539,19 @@ export default function UnosUcinkaPage() {
             );
 
             return (
-              <div key={k.id}>
-                {entries.map((u, i) => {
+              <section key={k.id} aria-label={displayKorisnik(k)}
+                className="min-w-0 overflow-hidden rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 shadow-sm divide-y divide-gray-100 dark:divide-gray-800">
+                <header className="flex items-center justify-between gap-2 bg-gray-50 dark:bg-gray-800/60 px-3 py-2">
+                  <h2 className="truncate text-sm font-bold text-gray-900 dark:text-gray-50">{displayKorisnik(k)}</h2>
+                  <span className={`shrink-0 text-xs font-semibold ${entries.length ? "text-green-700 dark:text-green-400" : "text-amber-700 dark:text-amber-400"}`}>
+                    {entries.length ? "✓ upisano" : "nije upisano"}
+                  </span>
+                </header>
+                {entries.map((u) => {
 
                   if (editId === u.id) {
                     return (
                       <div key={u.id} className="px-3 py-3 bg-blue-50 dark:bg-blue-950/30 space-y-3">
-                        <div className="text-xs font-semibold text-gray-500 dark:text-gray-400">
-                          {displayKorisnik(k)}
-                        </div>
                         <UnosEditForm
                           form={editForm}
                           onChange={(patch) => setEditForm((f) => ({ ...f, ...patch }))}
@@ -567,9 +568,6 @@ export default function UnosUcinkaPage() {
                   const st = vrstaStyle(u.vrsta);
                   return (
                     <div key={u.id} className="px-3 py-2.5 flex items-center gap-2 flex-wrap">
-                      <span className="font-medium text-sm text-gray-900 dark:text-gray-100 shrink-0" style={{ minWidth: 100 }}>
-                        {i === 0 ? displayKorisnik(k) : ""}
-                      </span>
                       {u.odjel && (
                         <span className="text-xs text-gray-500 dark:text-gray-400 shrink-0">
                           {u.odjel.gj}/{u.odjel.broj}
@@ -602,7 +600,7 @@ export default function UnosUcinkaPage() {
                   );
                 })}
                 {newRow}
-              </div>
+              </section>
             );
           })}
         </div>

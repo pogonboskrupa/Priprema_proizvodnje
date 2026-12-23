@@ -394,7 +394,7 @@ function SumarijaTraka({ bocno = false }: { bocno?: boolean }) {
   if (bocno) return <div>{izbor}</div>;
   return (
     <div className="tema-gornja-pod border-t border-white/10 bg-green-900/60">
-      <div className="max-w-[1400px] mx-auto px-4 h-9 flex items-center gap-2">{izbor}</div>
+      <div className="max-w-[1800px] mx-auto px-4 h-9 flex items-center gap-2">{izbor}</div>
     </div>
   );
 }
@@ -495,7 +495,7 @@ export default function Nav() {
         </div>
       )}
       <nav className="tema-gornja xl:hidden bg-green-800 text-white shadow-md sticky top-0 z-50 print:hidden" style={{ paddingTop: "env(safe-area-inset-top, 0px)" }}>
-        <div className="max-w-[1400px] mx-auto px-4 flex items-center gap-3 h-14">
+        <div className="max-w-[1800px] mx-auto px-4 flex items-center gap-3 h-14">
           <Logo />
 
           {/* Mobitel: naziv trenutne stranice; linkovi su u donjoj traci */}

@@ -327,7 +327,7 @@ export default function PostavkePage() {
           zadnjaPrijava={me?.lastLoginAt}
           prikaziPrijavu={vidiPrijave}
         />
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="grid grid-cols-1 lg:grid-cols-2 2xl:grid-cols-3 items-start gap-6">
           {/* Profil */}
           <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm p-5 space-y-4">
             <h2 className="font-semibold text-gray-700 dark:text-gray-200">Moj profil</h2>
@@ -400,8 +400,10 @@ export default function PostavkePage() {
               Sačuvaj PIN
             </button>
           </div>
+          <div className="min-w-0 lg:col-span-2 2xl:col-span-1">
+            <AplikacijaKartica />
+          </div>
         </div>
-        <AplikacijaKartica />
         </div>
       )}
 

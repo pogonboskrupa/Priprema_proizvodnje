@@ -13,6 +13,17 @@ Gdje promijeniti verziju: `lib/version.ts`, konstanta `VERSION`.
 
 ---
 
+## [1.9.6] — 2026-12-23
+
+### Širi i pregledniji prikaz na računaru
+- Radna površina do 1800 px (ranije 1400)
+- **Šihtarica** (od 1280 px): dani lijevo, zbirovi, godišnji i rekapitulacija desno
+- **Unos učinka**: kartica po projektantu, u više stupaca, s oznakom upisano / nije upisano
+- **Pregled odjela** (od 1536 px): dnevnik rada u desnom stupcu
+- **Kalendar → Pregled**: čitljivi sati (bez žutog teksta); tabele jedna uz drugu na širokom ekranu
+- Postavke → Profil u tri stupca; Realizacija i Početna vodećeg s više kartica u redu
+- Uklonjeno duplo dugme "Štampaj" u Izvještajima
+
 ## [1.9.5] — 2026-12-23
 
 ### Redizajn, faza 5 (pregled za Šefa sektora)
