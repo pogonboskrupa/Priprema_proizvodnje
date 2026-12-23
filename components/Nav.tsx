@@ -82,7 +82,8 @@ function useNewEntryNotifier() {
   return toast;
 }
 
-function UserMenu({ status }: { status: Status }) {
+/** gore: meni se otvara iznad okidača (dno bočnog menija) */
+function UserMenu({ status, gore = false }: { status: Status; gore?: boolean }) {
   const { session, logout, sumarijaId } = useAuth();
   const sumarije = useSumarije();
   const [open, setOpen] = useState(false);
@@ -137,7 +138,7 @@ function UserMenu({ status }: { status: Status }) {
 
       {/* Dropdown */}
       {open && (
-        <div className="absolute right-0 top-[calc(100%+6px)] w-64 bg-white dark:bg-gray-900 rounded-2xl shadow-2xl border border-gray-100 dark:border-gray-700 overflow-hidden z-[100]">
+        <div className={`absolute ${gore ? "left-0 bottom-[calc(100%+6px)]" : "right-0 top-[calc(100%+6px)]"} w-64 bg-white dark:bg-gray-900 rounded-2xl shadow-2xl border border-gray-100 dark:border-gray-700 overflow-hidden z-[100]`}>
           {/* Header */}
           <div className="px-4 pt-4 pb-3 border-b border-gray-100 dark:border-gray-800">
             <div className="flex items-center gap-3">
@@ -368,7 +369,8 @@ function BottomBar({ items, more, path, onUpisi }: { items: NavItem[]; more: Nav
 }
 
 /** Traka ispod glavne trake: samo Šef sektora bira šumariju; ostali vide naziv svoje u korisničkom meniju */
-function SumarijaTraka() {
+/** bocno: izbornik u bočnom meniju (uspravno), inače traka ispod gornjeg menija */
+function SumarijaTraka({ bocno = false }: { bocno?: boolean }) {
   const { session, sumarijaId, setSumarija } = useAuth();
   const lista = useSumarije();
   // izabrana šumarija je u međuvremenu arhivirana ili ne postoji: vrati se na "Sve šumarije" umjesto praznih lista
@@ -376,17 +378,54 @@ function SumarijaTraka() {
     if (lista.length > 0 && sumarijaId && !lista.some((s) => s.id === sumarijaId)) setSumarija(null);
   }, [lista, sumarijaId, setSumarija]);
   if (!session || !jeSuperAdmin(session)) return null;
+  const id = bocno ? "izbor-sumarije-bocno" : "izbor-sumarije";
+  const izbor = (
+    <>
+      <label htmlFor={id} className={`text-xs font-medium text-white/70 ${bocno ? "block mb-1 px-1" : ""}`}>Šumarija</label>
+      <select id={id} value={sumarijaId ?? ""} onChange={(e) => setSumarija(e.target.value || null)}
+        className={`min-w-0 truncate rounded-md bg-white/10 px-2 py-1 text-xs sm:text-sm text-white ring-1 ring-white/20 hover:bg-white/15 focus:outline-none focus-visible:ring-2 focus-visible:ring-white ${bocno ? "w-full py-2" : "max-w-[14rem]"}`}>
+        <option value="" className="text-gray-900">Sve šumarije</option>
+        {lista.map((s) => <option key={s.id} value={s.id} className="text-gray-900">{kratkiNaziv(s.naziv)}</option>)}
+      </select>
+    </>
+  );
+  if (bocno) return <div>{izbor}</div>;
   return (
     <div className="tema-gornja-pod border-t border-white/10 bg-green-900/60">
-      <div className="max-w-[1400px] mx-auto px-4 h-9 flex items-center gap-2">
-        <label htmlFor="izbor-sumarije" className="text-xs font-medium text-white/70">Šumarija</label>
-        <select id="izbor-sumarije" value={sumarijaId ?? ""} onChange={(e) => setSumarija(e.target.value || null)}
-          className="min-w-0 max-w-[14rem] truncate rounded-md bg-white/10 px-2 py-1 text-xs sm:text-sm text-white ring-1 ring-white/20 hover:bg-white/15 focus:outline-none focus-visible:ring-2 focus-visible:ring-white">
-          <option value="" className="text-gray-900">Sve šumarije</option>
-          {lista.map((s) => <option key={s.id} value={s.id} className="text-gray-900">{kratkiNaziv(s.naziv)}</option>)}
-        </select>
-      </div>
+      <div className="max-w-[1400px] mx-auto px-4 h-9 flex items-center gap-2">{izbor}</div>
     </div>
+  );
+}
+
+/** Veliki ekrani: svi linkovi u stupcu, bez "Više" */
+function BocniMeni({ stavke, path, status, onUpisi }: { stavke: NavItem[]; path: string; status: Status; onUpisi?: () => void }) {
+  return (
+    <aside data-bocni aria-label="Glavni meni"
+      className="tema-gornja hidden xl:flex print:!hidden fixed inset-y-0 left-0 z-50 w-60 flex-col gap-4 bg-green-800 px-3 py-4 text-white">
+      <div className="px-2"><Logo /></div>
+      <SumarijaTraka bocno />
+      {onUpisi && (
+        <button type="button" onClick={onUpisi}
+          className="tema-upis flex items-center justify-center gap-2 rounded-xl bg-zig-600 py-2.5 text-sm font-bold text-white hover:bg-zig-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-white">
+          <Icon name="plus" className="h-4 w-4" strokeWidth={2.6} />Upiši
+        </button>
+      )}
+      <nav className="flex-1 space-y-1 overflow-y-auto">
+        {stavke.map((l) => {
+          const active = jeAktivna(path, l);
+          return (
+            <Link key={l.href} href={l.href} aria-current={active ? "page" : undefined}
+              className={`tema-gornja-link flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold transition-colors ${
+                active ? "bg-white/15 text-white" : "text-white/75 hover:bg-white/10 hover:text-white"
+              }`}>
+              <Icon name={l.icon} className="h-[18px] w-[18px] flex-shrink-0" />
+              {l.label}
+            </Link>
+          );
+        })}
+      </nav>
+      <div className="border-t border-white/10 pt-3"><UserMenu status={status} gore /></div>
+    </aside>
   );
 }
 
@@ -453,7 +492,7 @@ export default function Nav() {
           <span>{toast}</span>
         </div>
       )}
-      <nav className="tema-gornja bg-green-800 text-white shadow-md sticky top-0 z-50 print:hidden" style={{ paddingTop: "env(safe-area-inset-top, 0px)" }}>
+      <nav className="tema-gornja xl:hidden bg-green-800 text-white shadow-md sticky top-0 z-50 print:hidden" style={{ paddingTop: "env(safe-area-inset-top, 0px)" }}>
         <div className="max-w-[1400px] mx-auto px-4 flex items-center gap-3 h-14">
           <Logo />
 
@@ -477,6 +516,7 @@ export default function Nav() {
         </div>
         <SumarijaTraka />
       </nav>
+      <BocniMeni stavke={nav.all} path={path} status={status} onUpisi={mozeUpisati ? () => otvori() : undefined} />
       <BottomBar items={nav.primary} more={more} path={path} onUpisi={mozeUpisati ? () => otvori() : undefined} />
     </>
   );

@@ -29,6 +29,7 @@ import { goPeriod, iskoristenoDanaGO, type GoPeriod } from "@/lib/godisnji";
 
 export default function Home() {
   const { session, loading, sumarijaId, setSumarija } = useAuth();
+  const { otvori } = useBrziUnos();
   const router = useRouter();
   // Šef sektora bez odabrane šumarije: početna je pregled sektora po šumarijama
   const sektor = jeSuperAdmin(session) && sumarijaId === null;
@@ -100,9 +101,7 @@ export default function Home() {
   const nav = navFor(session);
   // pun naziv šumarije već stoji u opisu opsega ispod imena
   const uloga = ulogaLabel(session, sumarije, true);
-  const cta: NavItem = jeSuperAdmin(session)
-    ? { href: "/izvjestaji?tab=sumarije", label: "Pregled po šumarijama", desc: "", icon: "chart" }
-    : nav.cta;
+  const cta: NavItem = { href: "/izvjestaji?tab=sumarije", label: "Pregled po šumarijama", desc: "", icon: "chart" };
   // na mobitelu donja traka već ima glavne stranice; ovdje samo ono što je skriveno pod "Više"
   const primarne = new Set(nav.primary.map((l) => l.href));
   const linkovi = nav.all.filter((l) => l.href !== "/" && !primarne.has(l.href));
@@ -190,6 +189,8 @@ export default function Home() {
     </section>
   );
 
+  const ctaKlase = "ml-auto inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-green-800 shadow-sm transition hover:bg-green-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-green-800";
+
   const upozorenjeGreske = greska && (
     <div role="status" className="rounded-lg px-4 py-2.5 text-sm border bg-amber-50 dark:bg-amber-950 border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-200">
       Dio podataka nije učitan — provjeri internet. Stranica se osvježava sama kad veza proradi.
@@ -228,7 +229,7 @@ export default function Home() {
             <ObavijestGO korisnik={korisnik} period={goPer} />
           </div>
           <div className="space-y-6">
-            <MojMjesec unosi={mjesecUnosi} danas={danasD} href={nav.cta.href} />
+            <MojMjesec unosi={mjesecUnosi} danas={danasD} href="/unos" />
             {imaGoUgovor && korisnik && <MojGO korisnik={korisnik} unosi={goUnosi} period={goPer} />}
             {sekcijaPlan}
           </div>
@@ -257,12 +258,18 @@ export default function Home() {
               )}
             </div>
           </div>
-          <Link href={cta.href}
-            className="ml-auto inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-green-800 shadow-sm transition hover:bg-green-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-green-800">
-            <Icon name={cta.icon} className="h-4 w-4" />
-            {cta.label}
-            <Icon name="arrow" className="h-3.5 w-3.5" />
-          </Link>
+          {jeSuperAdmin(session) ? (
+            <Link href={cta.href} className={ctaKlase}>
+              <Icon name={cta.icon} className="h-4 w-4" />
+              {cta.label}
+              <Icon name="arrow" className="h-3.5 w-3.5" />
+            </Link>
+          ) : (
+            <button type="button" onClick={() => otvori()} className={ctaKlase}>
+              <Icon name="plus" className="h-4 w-4" strokeWidth={2.4} />
+              Upiši moj dan
+            </button>
+          )}
         </div>
       </header>
 

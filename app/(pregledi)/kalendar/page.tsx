@@ -1,5 +1,5 @@
 "use client";
-import { jeProjektant } from "@/lib/sumarija";
+import { jeProjektant, jeSuperAdmin } from "@/lib/sumarija";
 import { useCallback, useEffect, useRef, useState, useMemo } from "react";
 import { getUnosiZaMjesec, getKorisnici, getOdjeli, getPomocniRadnici, updateUnos, deleteUnos } from "@/lib/db";
 import { useAuth } from "@/context/AuthContext";
@@ -495,7 +495,7 @@ export default function KalendarPage() {
           </h1>
           <div role="tablist" className="flex rounded-xl bg-gray-100 dark:bg-gray-800 p-1 gap-1">
             {(isAdmin
-              ? ([{ id: "kalendar", label: "Kalendar" }, { id: "pregled", label: "Pregled" }, { id: "pomocni", label: "Pomoćni radnici" }] as { id: EvTab; label: string }[])
+              ? ([{ id: "kalendar", label: "Kalendar" }, { id: "pregled", label: "Pregled" }, ...(jeSuperAdmin(session) ? [] : [{ id: "pomocni", label: "Pomoćni radnici" }])] as { id: EvTab; label: string }[])
               : ([{ id: "pregled", label: "Pregled" }, { id: "pomocni", label: "Pomoćni radnici" }] as { id: EvTab; label: string }[])
             ).map((t) => (
               <button key={t.id} type="button" role="tab" aria-selected={evTab === t.id} onClick={() => setEvTab(t.id)}

@@ -14,61 +14,53 @@ export interface NavItem {
 
 const I = {
   pocetna: { href: "/", label: "Početna", desc: "Pregled mjeseca", icon: "home" },
+  pregled: { href: "/", label: "Pregled", desc: "Cijeli sektor", icon: "home" },
   danas: { href: "/", label: "Danas", desc: "Današnji upis i zbir", icon: "sun" },
-  unos: { href: "/unos", label: "Unos rada", short: "Unos", desc: "Doznaka, vlaka, teren i odsustva", icon: "pencil" },
   unosUcinka: { href: "/unos-ucinka", label: "Unos učinka", short: "Učinak", desc: "Dnevni unos za sve projektante", icon: "users" },
+  // Kalendar je pogled unutar Šihtarice, Statistika unutar Izvještaja (vidi lib/pregledi.ts)
+  sihtarica: { href: "/sihtarica", label: "Šihtarica", desc: "Dani u mjesecu, GO i kalendar", icon: "sheet", match: ["/kalendar"] },
+  evidencijaRada: { href: "/kalendar", label: "Evidencija rada", short: "Evidencija", desc: "Evidencija svih i šihtarica", icon: "calendar", match: ["/sihtarica"] },
   izvjestaji: { href: "/izvjestaji", label: "Izvještaji", desc: "Sedmično, mjesečno i godišnje", icon: "chart" },
-  kalendar: { href: "/kalendar", label: "Kalendar", desc: "Aktivnosti po danima", icon: "calendar" },
-  evidencijaRada: { href: "/kalendar", label: "Evidencija rada", short: "Evidencija", desc: "Kalendar i pomoćni radnici", icon: "calendar" },
-  sihtarica: { href: "/sihtarica", label: "Šihtarica", desc: "Dani u mjesecu i godišnji odmor", icon: "sheet" },
+  izvjestajiAdmin: { href: "/izvjestaji", label: "Izvještaji", desc: "Izvještaji i statistika", icon: "chart", match: ["/statistika"] },
+  izvjestajiSektor: { href: "/izvjestaji", label: "Izvještaji", desc: "Izvještaji, statistika i kalendar", icon: "chart", match: ["/statistika", "/kalendar"] },
   planDoznake: { href: "/odjeli", label: "Plan doznake", desc: "Odjeli, plan sječe i realizacija", icon: "tree", match: ["/plan", "/realizacija", "/odjel"] },
   elaborat: { href: "/elaborat", label: "Elaborat", desc: "Drvna masa i prirast po odsjecima", icon: "book" },
-  statistika: { href: "/statistika", label: "Statistika", desc: "Prisutnost, učinak, usporedba", icon: "pie" },
   mojiOdjeli: { href: "/moji-odjeli", label: "Moji odjeli", desc: "Moji odjeli i rješenja", icon: "map" },
   pomocniRadnici: { href: "/pomocni-radnici", label: "Pomoćni radnici", short: "Radnici", desc: "Evidencija pomoćnih radnika", icon: "hardhat" },
   postavke: { href: "/postavke", label: "Postavke", desc: "Profil i PIN", icon: "gear" },
 } satisfies Record<string, NavItem>;
 
 export interface RoleNav {
-  /** Redoslijed u gornjem meniju */
+  /** Redoslijed u gornjem i bočnom meniju */
   all: NavItem[];
-  /** Do 4 stavke u donjoj traci na mobitelu; ostalo ide u "Više" */
+  /** Stavke donje trake na mobitelu (uz dugme ＋ do 3); ostalo ide u "Više" */
   primary: NavItem[];
-  /** Glavna radnja za današnji dan (Početna) */
-  cta: NavItem;
 }
 
+// "Unos rada" nije u meniju: upis ide kroz dugme ＋, a puna forma (/unos) se otvara iz njega
 export function navFor(ses: Pick<Session, "role" | "operater" | "sihter" | "sumarijaId"> | null): RoleNav {
   // vodeći projektant šumarije (admin s šumarijom) vodi i vlastitu evidenciju rada
   if (ses?.role === "admin" && ses.sumarijaId) {
     return {
-      all: [I.pocetna, I.unos, I.unosUcinka, I.izvjestaji, I.statistika, I.kalendar, I.sihtarica, I.planDoznake, I.elaborat, I.pomocniRadnici, I.postavke],
-      // "Unos" je na dugmetu ＋ u donjoj traci
+      all: [I.pocetna, I.unosUcinka, I.sihtarica, I.planDoznake, I.izvjestajiAdmin, I.pomocniRadnici, I.elaborat, I.postavke],
       primary: [I.pocetna, I.unosUcinka, I.sihtarica],
-      cta: I.unos,
     };
   }
+  // Šef sektora samo pregleda: nema vlastitu evidenciju ni unos za druge
   if (ses?.role === "admin") {
     return {
-      // Šef sektora samo pregleda: nema vlastitu evidenciju ni unos za druge
-      all: [I.pocetna, I.izvjestaji, I.statistika, I.kalendar, I.planDoznake, I.elaborat, I.postavke],
-      primary: [I.pocetna, I.izvjestaji, I.statistika, I.planDoznake],
-      cta: I.izvjestaji,
+      all: [I.pregled, I.planDoznake, I.izvjestajiSektor, I.elaborat, I.postavke],
+      primary: [I.pregled, I.planDoznake, I.izvjestajiSektor, I.postavke],
     };
   }
   if (ses?.sihter) {
-    const base = [I.danas, I.unos, ...(ses.operater ? [I.unosUcinka] : []), I.izvjestaji, I.evidencijaRada, I.sihtarica, I.elaborat, I.mojiOdjeli, I.postavke];
-    return {
-      all: base,
-      primary: [I.danas, I.evidencijaRada, I.izvjestaji],
-      cta: I.unos,
-    };
+    const all = [I.danas, ...(ses.operater ? [I.unosUcinka] : []), I.evidencijaRada, I.izvjestaji, I.mojiOdjeli, I.elaborat, I.postavke];
+    return { all, primary: [I.danas, I.evidencijaRada, I.izvjestaji] };
   }
-  const base = [I.danas, I.unos, ...(ses?.operater ? [I.unosUcinka] : []), I.izvjestaji, I.kalendar, I.sihtarica, I.elaborat, I.mojiOdjeli, ...(ses?.operater ? [I.pomocniRadnici] : []), I.postavke];
+  const all = [I.danas, ...(ses?.operater ? [I.unosUcinka] : []), I.sihtarica, I.izvjestaji, ...(ses?.operater ? [I.pomocniRadnici] : []), I.mojiOdjeli, I.elaborat, I.postavke];
   return {
-    all: base,
+    all,
     primary: ses?.operater ? [I.danas, I.unosUcinka, I.sihtarica] : [I.danas, I.sihtarica, I.izvjestaji],
-    cta: I.unos,
   };
 }
 

@@ -13,6 +13,18 @@ Gdje promijeniti verziju: `lib/version.ts`, konstanta `VERSION`.
 
 ---
 
+## [1.9.3] — 2026-12-23
+
+### Redizajn, faza 3 (meni i grupisanje ekrana)
+- **Kalendar** je pogled uz Šihtaricu (Šef sektora: uz Izvještaje); **Statistika** uz Izvještaje. URL-ovi su isti.
+- Meni po ulogama:
+  - projektant: Danas, Šihtarica, Izvještaji, Moji odjeli, Elaborat, Postavke
+  - vodeći projektant: Početna, Unos učinka, Šihtarica, Plan doznake, Izvještaji, Pomoćni radnici, Elaborat, Postavke
+  - Šef sektora: Pregled, Plan doznake, Izvještaji, Elaborat, Postavke
+- "Unos rada" više nije u meniju: upis ide kroz ＋, a puna forma se otvara iz njega (drugi dan → Unos rada); Početna vodećeg ima "Upiši moj dan"
+- **Veliki ekrani (od 1280 px): meni sa strane** umjesto gornje trake; boje iz Editora ("Gornja traka") vrijede i za njega
+- Šef sektora u Kalendaru više nema podtab Pomoćni radnici
+
 ## [1.9.2] — 2026-12-22
 
 ### Redizajn, faza 1 (temelj)

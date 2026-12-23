@@ -142,6 +142,13 @@ body {
 /* dugme ＋ Upiši ima vlastitu boju u editoru */
 [data-tema] .tema-upis { background-color: var(--t-u); }
 
+/* Veliki ekrani: mjesto za bočni meni (samo kad je iscrtan, tj. poslije prijave) */
+@media screen and (min-width: 80rem) {
+  body:has(aside[data-bocni]) { padding-left: 15rem; }
+}
+/* aktivna stavka u bočnom meniju: oznaka slijeva umjesto odozdo */
+[data-tema] aside .tema-gornja-link:is([aria-current="page"]) { box-shadow: inset 3px 0 0 0 var(--t-g-akt); }
+
 /* Štampa: browser zaglavlje/podnožje (naslov, datum, link stranice, broj strane) ispisuje se
    u margini papira — bez margine nema ni njih. Marginu od 10 mm daje sadržaj; "clone" je
    ponavlja i na svakoj sljedećoj strani. */
