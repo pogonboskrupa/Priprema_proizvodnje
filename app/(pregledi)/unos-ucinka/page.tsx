@@ -202,6 +202,14 @@ export default function UnosUcinkaPage() {
 
   const [vikend, setVikend] = useState(false);
   const [datum, setDatum] = useState(() => preskociVikend(today(), -1, false));
+  // /unos-ucinka?datum=YYYY-MM-DD (veza iz pregleda tima); vikend uključuje prikaz vikenda
+  useEffect(() => {
+    const d = new URLSearchParams(window.location.search).get("datum");
+    if (!d || !/^\d{4}-\d{2}-\d{2}$/.test(d)) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- jednokratno čitanje URL parametra
+    if (jeVikend(d)) setVikend(true);
+    setDatum(d);
+  }, []);
   const [unosi, setUnosi] = useState<UnosRada[]>([]);
   const [odjeli, setOdjeli] = useState<Odjel[]>([]);
   const [korisnici, setKorisnici] = useState<Korisnik[]>([]);

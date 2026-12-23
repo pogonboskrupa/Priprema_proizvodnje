@@ -400,7 +400,7 @@ function ZadnjiDanTim({ zadnji, projektanti, sumarije, bezAkcije }: {
     <section aria-labelledby="zadnji-naslov">
       <SectionTitle id="zadnji-naslov" title="Zadnji uneseni dan"
         meta={brojKasni > 0 ? `${brojKasni} od ${projektanti.length} kasni s unosom` : "svi ažurni"}
-        action={bezAkcije ? undefined : <DetaljnoLink href="/unos-ucinka">Unos učinka</DetaljnoLink>} />
+        action={bezAkcije ? undefined : <DetaljnoLink href="/tim">Sedmica tima</DetaljnoLink>} />
       {grupe ? (
         <div className="space-y-4">
           {grupe.map(({ sm, clanovi }) => {

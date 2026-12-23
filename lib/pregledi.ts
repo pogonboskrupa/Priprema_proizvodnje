@@ -14,6 +14,9 @@ const KALENDAR: PodTab = { href: "/kalendar", label: "Kalendar", icon: "calendar
 const EVIDENCIJA: PodTab = { href: "/kalendar", label: "Evidencija rada", icon: "calendar" };
 const IZVJESTAJI: PodTab = { href: "/izvjestaji", label: "Izvještaji", icon: "chart" };
 const STATISTIKA: PodTab = { href: "/statistika", label: "Statistika", icon: "pie" };
+const TIM: PodTab = { href: "/tim", label: "Sedmica", icon: "users" };
+const UCINAK: PodTab = { href: "/unos-ucinka", label: "Unos učinka", icon: "pencil" };
+const POMOCNI: PodTab = { href: "/pomocni-radnici", label: "Pomoćni radnici", icon: "hardhat" };
 
 type Korisnik = Pick<Session, "role" | "sihter" | "sumarijaId">;
 
@@ -22,7 +25,9 @@ function grupe(ses: Korisnik): PodTab[][] {
   // Šef sektora nema Šihtaricu, pa mu Kalendar ide uz Izvještaje
   if (jeSuperAdmin(ses)) return [[IZVJESTAJI, STATISTIKA, KALENDAR]];
   const evidencija = ses.sihter ? [EVIDENCIJA, SIHTARICA] : [SIHTARICA, KALENDAR];
-  return [evidencija, ses.role === "admin" ? [IZVJESTAJI, STATISTIKA] : [IZVJESTAJI]];
+  // vodeći projektant: unos učinka i pomoćni radnici su podtabovi "Tima"
+  if (ses.role === "admin") return [evidencija, [IZVJESTAJI, STATISTIKA], [TIM, UCINAK, POMOCNI]];
+  return [evidencija, [IZVJESTAJI]];
 }
 
 /** Grupa koja sadrži putanju; prazno kad nema šta birati */

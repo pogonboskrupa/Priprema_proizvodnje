@@ -25,8 +25,11 @@ const ODSUSTVO_OSTALO: readonly VrstaRada[] = ["CLAN76", "PLACENO"];
 const polje = "w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-950 px-3 py-2.5 text-sm text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-zig-600";
 const oznaka = "block text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-2";
 
-/** Upis vlastitog dana s bilo kojeg ekrana. Puna forma (više dana, historija) ostaje na /unos. */
-export function BrziUnos({ pocetniDatum, onZatvori }: { pocetniDatum: string; onZatvori: () => void }) {
+/**
+ * Upis dana s bilo kojeg ekrana: vlastitog, ili (za) druge osobe iz pregleda tima.
+ * Puna forma (više dana, historija, izmjene) ostaje na /unos odnosno /unos-ucinka.
+ */
+export function BrziUnos({ pocetniDatum, za, onZatvori }: { pocetniDatum: string; za?: { id: string; ime: string }; onZatvori: () => void }) {
   const { session } = useAuth();
   const { zakljucan, minDatum } = useZakljucavanje();
   const minUnos = minDatum && minDatum > EVIDENCIJA_OD_DATUM ? minDatum : EVIDENCIJA_OD_DATUM;
@@ -48,7 +51,7 @@ export function BrziUnos({ pocetniDatum, onZatvori }: { pocetniDatum: string; on
   const [snima, setSnima] = useState(false);
   const [sacuvano, setSacuvano] = useState("");
 
-  const userId = session?.userId;
+  const userId = za?.id ?? session?.userId;
 
   useEffect(() => {
     if (!userId) return;
@@ -72,7 +75,8 @@ export function BrziUnos({ pocetniDatum, onZatvori }: { pocetniDatum: string; on
   }, [onZatvori]);
 
   const prijedlog = useMemo(() => (mojiUnosi ? prijedlogIzZadnjeg(mojiUnosi, datum) : null), [mojiUnosi, datum]);
-  const vrsta = vrstaIzbor ?? prijedlog?.vrsta ?? "DOZNAKA";
+  // unaprijed se upisuju samo odsustva, pa je za budući dan zadan godišnji
+  const vrsta = vrstaIzbor ?? (datum > localDateStr() ? "GODISNJI" : prijedlog?.vrsta ?? "DOZNAKA");
   const trebaOdjel = !NO_ODJEL_VRSTE.has(vrsta);
   const predlozeni = odjelIzbor ?? prijedlog?.odjelId ?? "";
   // arhiviran ili tuđi odjel iz historije se ne smije tiho upisati
@@ -109,7 +113,7 @@ export function BrziUnos({ pocetniDatum, onZatvori }: { pocetniDatum: string; on
   }
 
   async function sacuvaj() {
-    if (!session) return;
+    if (!session || !userId) return;
     const rezultat = editFormToPayload({ vrsta, odjelId, brojStabala: stabala, hektari, kilometri: km, napomena: napomena ?? "" });
     if (!rezultat.ok) { setGreska(rezultat.error); return; }
     const d = rezultat.data;
@@ -119,7 +123,7 @@ export function BrziUnos({ pocetniDatum, onZatvori }: { pocetniDatum: string; on
       await createUnos({
         datum,
         vrsta: d.vrsta,
-        inzinjerId: session.userId,
+        inzinjerId: userId,
         odjelId: d.odjelId ?? "",
         brojStabala: d.brojStabala ?? undefined,
         hektari: d.hektari ?? undefined,
@@ -154,7 +158,7 @@ export function BrziUnos({ pocetniDatum, onZatvori }: { pocetniDatum: string; on
 
         <div className="flex items-start justify-between gap-3 px-5 pt-3">
           <div>
-            <h2 id="brzi-naslov" className="text-xl font-bold text-gray-900 dark:text-gray-50">{jeDanas ? "Upis za danas" : "Upis za dan"}</h2>
+            <h2 id="brzi-naslov" className="text-xl font-bold text-gray-900 dark:text-gray-50">{za ? za.ime : jeDanas ? "Upis za danas" : "Upis za dan"}</h2>
             <p className="text-[13px] text-gray-500 dark:text-gray-400">
               {fmtDateLong(datum).toLowerCase()} ·{" "}
               <button type="button" onClick={() => setBiraDatum((v) => !v)} className="font-bold text-green-800 dark:text-green-400">drugi dan</button>
@@ -171,8 +175,8 @@ export function BrziUnos({ pocetniDatum, onZatvori }: { pocetniDatum: string; on
               <label htmlFor="brzi-datum" className={oznaka}>Datum</label>
               <input id="brzi-datum" type="date" value={datum} min={minUnos} max={maxDatum} className={polje}
                 onChange={(e) => { if (e.target.value) { setDatum(e.target.value); setGreska(""); } }} />
-              <Link href={`/unos?datum=${datum}`} onClick={onZatvori} className="mt-2 inline-block text-[13px] font-semibold text-green-800 dark:text-green-400">
-                Više dana odjednom ili historija → Unos rada
+              <Link href={za ? `/unos-ucinka?datum=${datum}` : `/unos?datum=${datum}`} onClick={onZatvori} className="mt-2 inline-block text-[13px] font-semibold text-green-800 dark:text-green-400">
+                {za ? "Svi upisi tog dana → Unos učinka" : "Više dana odjednom ili historija → Unos rada"}
               </Link>
             </div>
           )}
@@ -180,6 +184,9 @@ export function BrziUnos({ pocetniDatum, onZatvori }: { pocetniDatum: string; on
           {dnevni.length > 0 && (
             <p className="rounded-xl bg-gray-100 dark:bg-gray-800 px-3 py-2 text-[13px] text-gray-700 dark:text-gray-200">
               Već upisano: {dnevni.map((u) => `${VRSTA[u.vrsta]?.label ?? u.vrsta}${u.odjel ? ` ${u.odjel.broj}` : ""}${ucinakLabel(u) ? ` (${ucinakLabel(u)})` : ""}`).join(", ")}
+              {za && (
+                <Link href={`/unos-ucinka?datum=${datum}`} onClick={onZatvori} className="ml-2 whitespace-nowrap font-bold text-green-800 dark:text-green-400">Izmijeni ili obriši →</Link>
+              )}
             </p>
           )}
 

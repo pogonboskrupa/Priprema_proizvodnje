@@ -13,6 +13,15 @@ Gdje promijeniti verziju: `lib/version.ts`, konstanta `VERSION`.
 
 ---
 
+## [1.9.4] — 2026-12-23
+
+### Redizajn, faza 4 ("Tim" za vodećeg projektanta)
+- Nova stranica **Tim**: sedmica cijelog tima u jednoj tabeli (projektanti / pomoćni radnici / šoferi), sa zbirom ha, stabala i km
+- Klik na ćeliju upisuje za tu osobu i dan; "Upiši svima koji čekaju" (Teren, Kancelarija, Praznik) uz potvrdu
+- Na telefonu: izbor dana, ko je upisao, a ko još čeka
+- Word sedmični izvještaj direktno sa stranice Tim
+- "Unos učinka" i "Pomoćni radnici" su sada podtabovi Tima (URL-ovi su isti)
+
 ## [1.9.3] — 2026-12-23
 
 ### Redizajn, faza 3 (meni i grupisanje ekrana)

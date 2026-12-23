@@ -17,6 +17,7 @@ const I = {
   pregled: { href: "/", label: "Pregled", desc: "Cijeli sektor", icon: "home" },
   danas: { href: "/", label: "Danas", desc: "Današnji upis i zbir", icon: "sun" },
   unosUcinka: { href: "/unos-ucinka", label: "Unos učinka", short: "Učinak", desc: "Dnevni unos za sve projektante", icon: "users" },
+  tim: { href: "/tim", label: "Tim", desc: "Sedmica tima, unos učinka i pomoćni radnici", icon: "users", match: ["/unos-ucinka", "/pomocni-radnici"] },
   // Kalendar je pogled unutar Šihtarice, Statistika unutar Izvještaja (vidi lib/pregledi.ts)
   sihtarica: { href: "/sihtarica", label: "Šihtarica", desc: "Dani u mjesecu, GO i kalendar", icon: "sheet", match: ["/kalendar"] },
   evidencijaRada: { href: "/kalendar", label: "Evidencija rada", short: "Evidencija", desc: "Evidencija svih i šihtarica", icon: "calendar", match: ["/sihtarica"] },
@@ -42,8 +43,8 @@ export function navFor(ses: Pick<Session, "role" | "operater" | "sihter" | "suma
   // vodeći projektant šumarije (admin s šumarijom) vodi i vlastitu evidenciju rada
   if (ses?.role === "admin" && ses.sumarijaId) {
     return {
-      all: [I.pocetna, I.unosUcinka, I.sihtarica, I.planDoznake, I.izvjestajiAdmin, I.pomocniRadnici, I.elaborat, I.postavke],
-      primary: [I.pocetna, I.unosUcinka, I.sihtarica],
+      all: [I.pocetna, I.tim, I.sihtarica, I.planDoznake, I.izvjestajiAdmin, I.elaborat, I.postavke],
+      primary: [I.pocetna, I.tim, I.sihtarica],
     };
   }
   // Šef sektora samo pregleda: nema vlastitu evidenciju ni unos za druge

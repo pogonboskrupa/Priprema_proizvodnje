@@ -7,7 +7,7 @@ import { Icon } from "@/components/Icon";
 import { isActive } from "@/lib/nav";
 import { podTabovi } from "@/lib/pregledi";
 
-// Šihtarica/Kalendar i Izvještaji/Statistika su grupisani; URL-ovi stranica su ostali isti
+// Grupisane stranice (Šihtarica/Kalendar, Izvještaji/Statistika, Tim/učinak/pomoćni); URL-ovi su ostali isti
 export default function PreglediLayout({ children }: { children: ReactNode }) {
   const path = usePathname();
   const { session } = useAuth();
