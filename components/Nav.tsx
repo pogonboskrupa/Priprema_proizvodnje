@@ -373,11 +373,13 @@ function BottomBar({ items, more, path, onUpisi }: { items: NavItem[]; more: Nav
 function SumarijaTraka({ bocno = false }: { bocno?: boolean }) {
   const { session, sumarijaId, setSumarija } = useAuth();
   const lista = useSumarije();
+  const path = usePathname();
   // izabrana šumarija je u međuvremenu arhivirana ili ne postoji: vrati se na "Sve šumarije" umjesto praznih lista
   useEffect(() => {
     if (lista.length > 0 && sumarijaId && !lista.some((s) => s.id === sumarijaId)) setSumarija(null);
   }, [lista, sumarijaId, setSumarija]);
-  if (!session || !jeSuperAdmin(session)) return null;
+  // Pregled sektora ima vlastiti izbor u zaglavlju
+  if (!session || !jeSuperAdmin(session) || path === "/") return null;
   const id = bocno ? "izbor-sumarije-bocno" : "izbor-sumarije";
   const izbor = (
     <>

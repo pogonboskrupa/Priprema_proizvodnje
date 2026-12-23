@@ -149,6 +149,15 @@ body {
 /* aktivna stavka u bočnom meniju: oznaka slijeva umjesto odozdo */
 [data-tema] aside .tema-gornja-link:is([aria-current="page"]) { box-shadow: inset 3px 0 0 0 var(--t-g-akt); }
 
+/* Ugrađena stranica (Elaborat): puna širina i visina ispod trake, koliko god ona bila visoka */
+@media screen {
+  body:has([data-siroko]) { display: flex; flex-direction: column; height: 100dvh; min-height: 0; }
+  main:has([data-siroko]) { flex: 1; min-height: 0; width: 100%; max-width: none; padding: 0; }
+}
+@media screen and (max-width: 47.99rem) {
+  main:has([data-siroko]) { padding-bottom: calc(3.5rem + env(safe-area-inset-bottom, 0px)); }
+}
+
 /* Štampa: browser zaglavlje/podnožje (naslov, datum, link stranice, broj strane) ispisuje se
    u margini papira — bez margine nema ni njih. Marginu od 10 mm daje sadržaj; "clone" je
    ponavlja i na svakoj sljedećoj strani. */

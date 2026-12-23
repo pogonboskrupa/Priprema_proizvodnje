@@ -13,6 +13,18 @@ Gdje promijeniti verziju: `lib/version.ts`, konstanta `VERSION`.
 
 ---
 
+## [1.9.5] — 2026-12-23
+
+### Redizajn, faza 5 (pregled za Šefa sektora)
+- Nova početna **Pregled sektora**: doznaka, stabala, vlake i "upisalo danas"; izbor šumarije i mjeseca u zaglavlju
+- Tabela šumarija sa zbirom za sektor; odabirom šumarije prikazuju se njeni projektanti, odjeli i plan doznake
+- **Treba pažnju**: ko kasni s unosom, neunesen plan doznake, otvoren prošli mjesec, šumarija bez vodećeg
+- Radni dani i odsustva za sektor su u Izvještaji → po šumarijama
+- "Kasni s unosom" više ne računa praznike kao radne dane
+
+### Elaborat
+- Preko cijele širine i visine ekrana (i na velikim monitorima)
+
 ## [1.9.4] — 2026-12-23
 
 ### Redizajn, faza 4 ("Tim" za vodećeg projektanta)

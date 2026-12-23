@@ -5,17 +5,16 @@ import { useAuth } from "@/context/AuthContext";
 import { useRouter } from "next/navigation";
 import {
   getRezimeZaPeriod, getRezimePoOdjelima, getInzinjeriByKorisnikId, getGodisnjePlanPoProjektantu,
-  getZadnjiDanPoProjektantu, getKorisnici, getKorisnik, getUnosiZaMjesec, getGodisnjiUnosi, tekuciMjesec, getRadSvihSumarija,
+  getZadnjiDanPoProjektantu, getKorisnici, getKorisnik, getUnosiZaMjesec, getGodisnjiUnosi, tekuciMjesec,
   type OdjelMjesecRezime, type MjesecniRezime, type PlanProjektantRed, type ZadnjiDan,
 } from "@/lib/db";
 import type { Korisnik, UnosRada } from "@/lib/types";
 import { mesecLabel, fmtDateLong, fmtDateShort, localDateStr } from "@/lib/format";
 import { fmtBroj, ucinakLabel } from "@/lib/sihtarica";
 import { prosliMjesecDoDanas } from "@/lib/usporedba";
-import { navFor, type NavItem } from "@/lib/nav";
+import { navFor } from "@/lib/nav";
 import { useSumarije } from "@/hooks/useSumarije";
-import { ulogaLabel, jeProjektant, jeSuperAdmin, kratkiNaziv, sumarijaOd, type Sumarija } from "@/lib/sumarija";
-import type { RedSumarije } from "@/lib/po-sumarijama";
+import { ulogaLabel, jeProjektant, jeSuperAdmin, kratkiNaziv } from "@/lib/sumarija";
 import { nedostajuciRadniDani } from "@/lib/podsjetnik";
 import { Icon, type IconName } from "@/components/Icon";
 import { Delta } from "@/components/Delta";
@@ -23,17 +22,30 @@ import { useUnosiRefresh } from "@/hooks/useUnosiRefresh";
 import { vrsta } from "@/lib/vrste";
 import { jeRadniDan, praznik } from "@/lib/praznici";
 import { DanasUpis, SedmicaTraka, ZbirKartica } from "@/components/Danas";
-import { OdjelPlocica } from "@/components/OdjelPlocica";
+import { PregledSektora } from "@/components/pregled/PregledSektora";
+import { SectionTitle, DetaljnoLink, ProgressBar, postotak } from "@/components/pregled/zajednicko";
+import { PlanTima } from "@/components/pregled/PlanTima";
+import { AktivnostPoOdjelima } from "@/components/pregled/AktivnostPoOdjelima";
+import { brojProjektanata, prethodniRadniDan } from "@/lib/pregled-sektora";
 import { useBrziUnos } from "@/context/BrziUnosContext";
 import { goPeriod, iskoristenoDanaGO, type GoPeriod } from "@/lib/godisnji";
 
 export default function Home() {
-  const { session, loading, sumarijaId, setSumarija } = useAuth();
-  const { otvori } = useBrziUnos();
+  const { session, loading } = useAuth();
   const router = useRouter();
-  // Šef sektora bez odabrane šumarije: početna je pregled sektora po šumarijama
-  const sektor = jeSuperAdmin(session) && sumarijaId === null;
-  const [poSumarijama, setPoSumarijama] = useState<RedSumarije[] | null>(null);
+
+  useEffect(() => {
+    if (!loading && !session) router.replace("/login/");
+  }, [session, loading, router]);
+
+  if (loading || !session) return null;
+  return jeSuperAdmin(session) ? <PregledSektora /> : <Pocetna />;
+}
+
+/** Vodeći projektant i projektant */
+function Pocetna() {
+  const { session, sumarijaId } = useAuth();
+  const { otvori } = useBrziUnos();
   const [rezime, setRezime] = useState<MjesecniRezime | null>(null);
   const [prosli, setProsli] = useState<MjesecniRezime | null>(null);
   const [odjeliRezime, setOdjeliRezime] = useState<OdjelMjesecRezime[]>([]);
@@ -48,10 +60,6 @@ export default function Home() {
   const isWorker = session?.role === "worker";
   const [refreshTick, setRefreshTick] = useState(0);
   useUnosiRefresh(() => setRefreshTick((t) => t + 1));
-
-  useEffect(() => {
-    if (!loading && !session) router.replace("/login/");
-  }, [session, loading, router]);
 
   useEffect(() => {
     if (!session) return;
@@ -90,38 +98,34 @@ export default function Home() {
     if (!isWorker) {
       getKorisnici().then((k) => kad(setProjektanti)(k.filter(jeProjektant))).catch(pad);
     }
-    if (sektor) getRadSvihSumarija(mj.od, mj.do_).then(kad(setPoSumarijama)).catch(pad);
     return () => { cancelled = true; };
-  }, [session, isWorker, sektor, refreshTick]);
+  }, [session, isWorker, refreshTick]);
 
-  if (loading || !session) return null;
+  if (!session) return null;
 
   const danasD = new Date();
   const mesec = mesecLabel(danasD);
   const nav = navFor(session);
   // pun naziv šumarije već stoji u opisu opsega ispod imena
   const uloga = ulogaLabel(session, sumarije, true);
-  const cta: NavItem = { href: "/izvjestaji?tab=sumarije", label: "Pregled po šumarijama", desc: "", icon: "chart" };
   // na mobitelu donja traka već ima glavne stranice; ovdje samo ono što je skriveno pod "Više"
   const primarne = new Set(nav.primary.map((l) => l.href));
   const linkovi = nav.all.filter((l) => l.href !== "/" && !primarne.has(l.href));
   const nazivOpsega = sumarije.find((x) => x.id === sumarijaId)?.naziv;
-  const opsegOpis = sektor
-      ? `Pregled cijelog sektora · ${sumarije.length} ${sumarije.length === 1 ? "šumarija" : "šumarije"} · ${brojProjektanata(projektanti.length)}`
-      : `${jeSuperAdmin(session) ? "Pregled" : "Tvoj tim"}: ${nazivOpsega ? kratkiNaziv(nazivOpsega) : "šumarija"} · ${brojProjektanata(projektanti.length)}`;
+  const opsegOpis = `Tvoj tim: ${nazivOpsega ? kratkiNaziv(nazivOpsega) : "šumarija"} · ${brojProjektanata(projektanti.length)}`;
   const { doDana } = prosliMjesecDoDanas(danasD);
   const mojPlan = plan?.find((r) => r.korisnikId === session.userId);
   const danasStr = localDateStr(danasD);
   const goPer = goPeriod(danasD.getFullYear(), danasD.getMonth() + 1);
   const imaGoUgovor = !!(korisnik?.goDanaPoUgovoru?.[String(goPer.godina)] ?? 0);
-  const granicaKasni = prethodniRadniDan(danasD);
+  const granicaKasni = prethodniRadniDan(localDateStr(danasD));
   const kasniBroj = zadnji && projektanti.length > 0
     ? projektanti.filter((k) => (zadnji[k.id]?.datum ?? "") < granicaKasni).length
     : null;
 
   const sekcijaRezime = (
     <section aria-labelledby="rezime-naslov">
-      <SectionTitle id="rezime-naslov" title={sektor ? "Ukupni učinak — cijeli sektor" : `Ukupni učinak — ${nazivOpsega ? kratkiNaziv(nazivOpsega) : "svi projektanti"}`} meta={mesec} />
+      <SectionTitle id="rezime-naslov" title={`Ukupni učinak — ${nazivOpsega ? kratkiNaziv(nazivOpsega) : "svi projektanti"}`} meta={mesec} />
       {rezime ? (
         <>
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
@@ -157,17 +161,7 @@ export default function Home() {
       ? <MojPlan red={mojPlan} godina={danasD.getFullYear()} />
       : <PlanTima redovi={plan} godina={danasD.getFullYear()} />)
   );
-  const sekcijaOdjeli = (
-    odjeliRezime.length > 0 && (
-      <section aria-labelledby="odjeli-naslov">
-        <SectionTitle id="odjeli-naslov" title={isWorker ? "Moji odjeli" : "Aktivnost po odjelima"} meta={mesec} />
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2">
-          {odjeliRezime.map((o) => <OdjelCard key={o.odjelId} odjel={o} />)}
-          <UkupnoOdjeliCard odjeli={odjeliRezime} />
-        </div>
-      </section>
-    )
-  );
+  const sekcijaOdjeli = <AktivnostPoOdjelima odjeli={odjeliRezime} naslov={isWorker ? "Moji odjeli" : "Aktivnost po odjelima"} meta={mesec} />;
   const sekcijaBrzi = (
     linkovi.length > 0 && <section aria-labelledby="stranice-naslov" className="md:hidden">
       <SectionTitle id="stranice-naslov" title="Ostale stranice" />
@@ -258,54 +252,20 @@ export default function Home() {
               )}
             </div>
           </div>
-          {jeSuperAdmin(session) ? (
-            <Link href={cta.href} className={ctaKlase}>
-              <Icon name={cta.icon} className="h-4 w-4" />
-              {cta.label}
-              <Icon name="arrow" className="h-3.5 w-3.5" />
-            </Link>
-          ) : (
-            <button type="button" onClick={() => otvori()} className={ctaKlase}>
-              <Icon name="plus" className="h-4 w-4" strokeWidth={2.4} />
-              Upiši moj dan
-            </button>
-          )}
+          <button type="button" onClick={() => otvori()} className={ctaKlase}>
+            <Icon name="plus" className="h-4 w-4" strokeWidth={2.4} />
+            Upiši moj dan
+          </button>
         </div>
       </header>
 
       {upozorenjeGreske}
 
-      {sektor && (
-        <SumarijeKartice redovi={poSumarijama} zadnji={zadnji} onOtvori={setSumarija} />
-      )}
+      <ZadnjiDanTim zadnji={zadnji} projektanti={projektanti} />
 
-      <ZadnjiDanTim zadnji={zadnji} projektanti={projektanti} sumarije={sektor ? sumarije : undefined} bezAkcije={jeSuperAdmin(session)} />
-
-      {/* admin: aktivnost po odjelima ispod zadnjih dana, plan doznake na kraju;
-          sektor: odjeli i plan svih šumarija u jednoj listi nisu pregledni — dostupni su po odabiru šumarije */}
-      {sektor ? <>{sekcijaRezime}{sekcijaBrzi}</> : <>{sekcijaOdjeli}{sekcijaRezime}{sekcijaBrzi}{sekcijaPlan}</>}
+      {/* aktivnost po odjelima ispod zadnjih dana, plan doznake na kraju */}
+      {sekcijaOdjeli}{sekcijaRezime}{sekcijaBrzi}{sekcijaPlan}
     </div>
-  );
-}
-
-function SectionTitle({ id, title, meta, action }: { id: string; title: string; meta?: string; action?: ReactNode }) {
-  return (
-    <div className="mb-3 flex items-center gap-2.5">
-      <span aria-hidden className="h-4 w-1 rounded-full bg-green-600 dark:bg-green-500" />
-      <h2 id={id} className="flex items-baseline gap-2 text-[15px] font-bold text-gray-800 dark:text-gray-100">
-        {title}
-        {meta && <span className="text-xs font-normal text-gray-400 dark:text-gray-500 first-letter:uppercase">{meta}</span>}
-      </h2>
-      {action && <span className="ml-auto">{action}</span>}
-    </div>
-  );
-}
-
-function DetaljnoLink({ href, children }: { href: string; children: ReactNode }) {
-  return (
-    <Link href={href} className="inline-flex items-center gap-1 text-xs font-medium text-green-700 dark:text-green-400 hover:underline">
-      {children}<Icon name="arrow" className="w-3 h-3" />
-    </Link>
   );
 }
 
@@ -358,67 +318,30 @@ function danLabel(iso: string, danas: Date): string {
 }
 
 /** Zadnji radni dan (pon–pet) prije `danas` */
-function prethodniRadniDan(danas: Date): string {
-  const d = new Date(danas.getFullYear(), danas.getMonth(), danas.getDate() - 1);
-  while (d.getDay() === 0 || d.getDay() === 6) d.setDate(d.getDate() - 1);
-  return localDateStr(d);
-}
-
 const DANA_UNAZAD = 60;
 
 const inicijali = (k: Korisnik) => (k.fullName || k.ime).split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
 
-function ZadnjiDanTim({ zadnji, projektanti, sumarije, bezAkcije }: {
+function ZadnjiDanTim({ zadnji, projektanti }: {
   zadnji: Record<string, ZadnjiDan> | null;
   projektanti: Korisnik[];
-  /** Ako je zadano, kartice se dijele po šumarijama (pregled sektora) */
-  sumarije?: readonly Sumarija[];
-  /** Šef sektora ne unosi učinak, pa nema ni prečice */
-  bezAkcije?: boolean;
 }) {
   if (!zadnji || projektanti.length === 0) return null;
   const danas = new Date();
-  const granica = prethodniRadniDan(danas);
+  const granica = prethodniRadniDan(localDateStr(danas));
   const kasni = (k: Korisnik) => (zadnji[k.id]?.datum ?? "") < granica;
   // najstariji zadnji unos prvi — to su oni koje treba provjeriti
-  const poredaj = (lista: readonly Korisnik[]) =>
-    [...lista].sort((a, b) => (zadnji[a.id]?.datum ?? "").localeCompare(zadnji[b.id]?.datum ?? ""));
+  const poredani = [...projektanti].sort((a, b) => (zadnji[a.id]?.datum ?? "").localeCompare(zadnji[b.id]?.datum ?? ""));
   const brojKasni = projektanti.filter(kasni).length;
-  const grupe = sumarije
-    ? sumarije
-        .map((sm) => ({ sm, clanovi: poredaj(projektanti.filter((k) => sumarijaOd(k) === sm.id)) }))
-        .filter((g) => g.clanovi.length > 0)
-    : null;
-
-  const mreza = (lista: readonly Korisnik[]) => (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-      {lista.map((k) => <ZadnjiKartica key={k.id} k={k} z={zadnji[k.id]} zakasnio={kasni(k)} danas={danas} />)}
-    </div>
-  );
 
   return (
     <section aria-labelledby="zadnji-naslov">
       <SectionTitle id="zadnji-naslov" title="Zadnji uneseni dan"
         meta={brojKasni > 0 ? `${brojKasni} od ${projektanti.length} kasni s unosom` : "svi ažurni"}
-        action={bezAkcije ? undefined : <DetaljnoLink href="/tim">Sedmica tima</DetaljnoLink>} />
-      {grupe ? (
-        <div className="space-y-4">
-          {grupe.map(({ sm, clanovi }) => {
-            const k = clanovi.filter(kasni).length;
-            return (
-              <div key={sm.id}>
-                <h3 className="mb-1.5 flex items-baseline gap-2 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
-                  {kratkiNaziv(sm.naziv)}
-                  <span className={`normal-case tracking-normal font-medium ${k ? "text-amber-700 dark:text-amber-400" : "text-green-700 dark:text-green-400"}`}>
-                    {k ? `${k} kasni` : "✓ ažurni"}
-                  </span>
-                </h3>
-                {mreza(clanovi)}
-              </div>
-            );
-          })}
-        </div>
-      ) : mreza(poredaj(projektanti))}
+        action={<DetaljnoLink href="/tim">Sedmica tima</DetaljnoLink>} />
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+        {poredani.map((k) => <ZadnjiKartica key={k.id} k={k} z={zadnji[k.id]} zakasnio={kasni(k)} danas={danas} />)}
+      </div>
       {brojKasni > 0 && (
         <p className="mt-2 text-[11px] text-gray-400 dark:text-gray-500">
           Kasni: zadnji unos je stariji od prethodnog radnog dana ({fmtDateShort(granica)}).
@@ -458,106 +381,11 @@ function ZadnjiKartica({ k, z, zakasnio, danas }: { k: Korisnik; z?: ZadnjiDan; 
   );
 }
 
-/** Pregled sektora: po jedna kartica za svaku šumariju; klik otvara šumariju (isti efekat kao izbornik u meniju) */
-function SumarijeKartice({ redovi, zadnji, onOtvori }: {
-  redovi: RedSumarije[] | null;
-  zadnji: Record<string, ZadnjiDan> | null;
-  onOtvori: (id: string) => void;
-}) {
-  const granica = prethodniRadniDan(new Date());
-  return (
-    <section aria-labelledby="sumarije-naslov">
-      <SectionTitle id="sumarije-naslov" title="Šumarije" meta={mesecLabel(new Date())}
-        action={<DetaljnoLink href="/izvjestaji?tab=sumarije">Izvještaj po šumarijama</DetaljnoLink>} />
-      {!redovi ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3" aria-hidden>
-          {[0, 1, 2].map((i) => <div key={i} className="h-[188px] rounded-2xl bg-gray-200/70 dark:bg-gray-800/70 animate-pulse" />)}
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
-          {redovi.map((r) => {
-            const vodeci = r.projektanti.filter((p) => p.korisnik.role === "admin").map((p) => p.korisnik.fullName || p.korisnik.ime);
-            const aktivni = r.projektanti.filter((p) => !p.korisnik.arhiviran);
-            const kasni = zadnji ? aktivni.filter((p) => (zadnji[p.korisnik.id]?.datum ?? "") < granica).length : null;
-            const kpi: [string, string, string][] = [
-              ["Doznaka", fmtBroj(r.zbir.ha), "ha"],
-              ["Stabala", fmtBroj(r.zbir.stabala, 0), "st."],
-              ["Vlake", fmtBroj(r.zbir.km), "km"],
-              ["Radni dani", String(r.zbir.radniDani), ""],
-            ];
-            return (
-              <article key={r.sumarija.id} className="flex flex-col rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-sm">
-                <div className="px-4 pt-4">
-                  <div className="flex items-start gap-3">
-                    <span aria-hidden className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl bg-green-50 dark:bg-green-950/60 text-green-800 dark:text-green-300">
-                      <Icon name="tree" className="h-[18px] w-[18px]" />
-                    </span>
-                    <div className="min-w-0">
-                      <h3 className="font-semibold text-gray-900 dark:text-gray-50 truncate" title={r.sumarija.naziv}>{kratkiNaziv(r.sumarija.naziv)}</h3>
-                      <p className={`text-xs truncate ${vodeci.length ? "text-gray-500 dark:text-gray-400" : "text-amber-700 dark:text-amber-400"}`}>
-                        {vodeci.length ? `Vodeći: ${vodeci.join(", ")}` : "Vodeći projektant nije postavljen"}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="mt-3 flex flex-wrap gap-1.5 text-[11px] font-medium">
-                    <span className="rounded-full bg-gray-100 dark:bg-gray-800 px-2 py-0.5 text-gray-600 dark:text-gray-300">{brojProjektanata(aktivni.length)}</span>
-                    {kasni !== null && (kasni > 0
-                      ? <span className="rounded-full bg-amber-100 dark:bg-amber-900/50 px-2 py-0.5 text-amber-800 dark:text-amber-200">{kasni} kasni s unosom</span>
-                      : <span className="rounded-full bg-green-100 dark:bg-green-900/50 px-2 py-0.5 text-green-800 dark:text-green-200">✓ svi ažurni</span>)}
-                  </div>
-                </div>
-                <dl className="mt-3 grid grid-cols-4 border-y border-gray-100 dark:border-gray-800 divide-x divide-gray-100 dark:divide-gray-800">
-                  {kpi.map(([l, v, u]) => (
-                    <div key={l} className="px-2 py-2.5 text-center">
-                      <dt className="text-[10px] font-semibold uppercase tracking-wide text-gray-400 dark:text-gray-500 truncate">{l}</dt>
-                      <dd className="mt-0.5 text-sm font-bold tabular-nums text-gray-900 dark:text-gray-50">
-                        {v}{u && <span className="ml-0.5 text-[10px] font-medium text-gray-400">{u}</span>}
-                      </dd>
-                    </div>
-                  ))}
-                </dl>
-                <button type="button" onClick={() => onOtvori(r.sumarija.id)}
-                  className="mt-auto flex items-center justify-between gap-2 rounded-b-2xl px-4 py-2.5 text-sm font-medium text-green-800 dark:text-green-300 hover:bg-green-50 dark:hover:bg-green-950/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-green-600">
-                  Otvori šumariju
-                  <Icon name="arrow" className="h-3.5 w-3.5" />
-                </button>
-              </article>
-            );
-          })}
-        </div>
-      )}
-    </section>
-  );
-}
-
-/** 1 projektant, 2–4 projektanta, 5+ projektanata (11–14 → projektanata) */
-function brojProjektanata(n: number): string {
-  const d = n % 10, s = n % 100;
-  const rijec = d === 1 && s !== 11 ? "projektant" : d >= 2 && d <= 4 && (s < 12 || s > 14) ? "projektanta" : "projektanata";
-  return `${n} ${rijec}`;
-}
-
 const PRAVA = [
   { kljuc: "operater", naziv: "Operater", href: "/unos-ucinka", opis: "Unosi učinak za sve projektante" },
   { kljuc: "sihter", naziv: "Šihter", href: "/kalendar", opis: "Vodi evidenciju rada svih" },
   { kljuc: "izvjestaji", naziv: "Izvještaji svih", href: "/sihtarica", opis: "Vidi sedmični i mjesečni izvještaj svih projektanata" },
 ] as const;
-
-const bojaTrake = (pct: number) =>
-  pct >= 100 ? "bg-green-700 dark:bg-green-500" : pct >= 75 ? "bg-emerald-500" : pct >= 50 ? "bg-amber-500" : "bg-orange-400";
-
-function ProgressBar({ pct, visina = "h-2" }: { pct: number; visina?: string }) {
-  return (
-    <div className={`${visina} w-full rounded-full bg-gray-200 dark:bg-gray-800 overflow-hidden`}
-      role="progressbar" aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100}>
-      <div className={`h-full rounded-full transition-all duration-500 ${bojaTrake(pct)}`} style={{ width: `${Math.min(pct, 100)}%` }} />
-    </div>
-  );
-}
-
-function postotak(odradjeno: number, plan: number) {
-  return plan > 0 ? (odradjeno / plan) * 100 : 0;
-}
 
 function MojPlan({ red, godina }: { red?: PlanProjektantRed; godina: number }) {
   if (!red) return null;
@@ -587,68 +415,6 @@ function MojPlan({ red, godina }: { red?: PlanProjektantRed; godina: number }) {
         )}
       </div>
     </section>
-  );
-}
-
-function PlanTima({ redovi, godina }: { redovi: PlanProjektantRed[]; godina: number }) {
-  const aktivni = redovi.filter((r) => r.planHa > 0 || r.odradjeno > 0);
-  if (aktivni.length === 0) return null;
-  const plan = aktivni.reduce((s, r) => s + r.planHa, 0);
-  const odradjeno = aktivni.reduce((s, r) => s + r.odradjeno, 0);
-  const pct = postotak(odradjeno, plan);
-
-  return (
-    <section aria-labelledby="plan-naslov">
-      <SectionTitle id="plan-naslov" title="Plan doznake" meta={String(godina)}
-        action={<DetaljnoLink href="/realizacija">Realizacija</DetaljnoLink>} />
-      <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 divide-y divide-gray-100 dark:divide-gray-800 shadow-sm">
-        <div className="p-4 space-y-2">
-          <div className="flex items-baseline gap-2 flex-wrap">
-            <span className="text-2xl font-bold tabular-nums text-green-700 dark:text-green-400">{fmtBroj(odradjeno)}</span>
-            <span className="text-sm text-gray-500 dark:text-gray-400 tabular-nums">
-              {plan > 0 ? `od ${fmtBroj(plan, 1)} ha` : "ha · plan nije postavljen"}
-            </span>
-            {plan > 0 && <span className="ml-auto text-sm font-semibold tabular-nums text-gray-700 dark:text-gray-200">{Math.round(pct)}%</span>}
-          </div>
-          {plan > 0 && <ProgressBar pct={pct} />}
-        </div>
-        <ul className="p-4 grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-3">
-          {aktivni.map((r) => {
-            const p = postotak(r.odradjeno, r.planHa);
-            return (
-              <li key={r.korisnikId} className="space-y-1">
-                <div className="flex items-baseline gap-2 text-sm">
-                  <span className="font-medium text-gray-800 dark:text-gray-100 truncate">{r.ime}</span>
-                  <span className="ml-auto text-xs tabular-nums text-gray-500 dark:text-gray-400 whitespace-nowrap">
-                    {fmtBroj(r.odradjeno)}{r.planHa > 0 ? ` / ${fmtBroj(r.planHa, 1)} ha · ${Math.round(p)}%` : " ha · bez plana"}
-                  </span>
-                </div>
-                {r.planHa > 0 && <ProgressBar pct={p} visina="h-1.5" />}
-              </li>
-            );
-          })}
-        </ul>
-      </div>
-    </section>
-  );
-}
-
-function UkupnoOdjeliCard({ odjeli }: { odjeli: OdjelMjesecRezime[] }) {
-  const ha = odjeli.reduce((s, o) => s + o.ha, 0);
-  const stabala = odjeli.reduce((s, o) => s + o.stabala, 0);
-  const km = odjeli.reduce((s, o) => s + o.km, 0);
-  return (
-    <div className="rounded-2xl border border-green-300 dark:border-green-800 bg-green-50 dark:bg-green-950/60 p-3 flex flex-col gap-2">
-      <div>
-        <div className="text-[10px] text-green-700 dark:text-green-400 leading-snug">{odjeli.length} {odjeli.length === 1 ? "odjel" : "odjela"}</div>
-        <div className="font-bold text-sm text-green-900 dark:text-green-100 leading-snug">Ukupno</div>
-      </div>
-      <div className="text-[11px] space-y-0.5 tabular-nums font-semibold text-green-900 dark:text-green-100">
-        {ha > 0 && <div>{fmtBroj(ha)} ha</div>}
-        {stabala > 0 && <div>{fmtBroj(stabala, 0)} st</div>}
-        {km > 0 && <div>{fmtBroj(km)} km</div>}
-      </div>
-    </div>
   );
 }
 
@@ -831,32 +597,5 @@ function ObavijestGO({ korisnik, period }: {
         </p>
       </div>
     </div>
-  );
-}
-
-function OdjelCard({ odjel }: { odjel: OdjelMjesecRezime }) {
-  return (
-    <Link href={`/odjel/?id=${encodeURIComponent(odjel.odjelId)}`}
-      className="group rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-3 flex flex-col gap-2 shadow-sm hover:border-green-600/60 hover:shadow transition focus:outline-none focus-visible:ring-2 focus-visible:ring-green-600"
-      aria-label={`Pregled odjela ${odjel.gj} / ${odjel.broj}`}>
-      <div className="flex items-start gap-1 min-w-0">
-        <div className="min-w-0 flex-1">
-          <OdjelPlocica broj={odjel.broj} gj={odjel.gj} mala />
-        </div>
-        <Icon name="arrow" className="mt-0.5 w-3.5 h-3.5 flex-shrink-0 text-gray-300 dark:text-gray-600 group-hover:text-green-700 dark:group-hover:text-green-400 transition-colors" />
-      </div>
-      <div className="flex flex-wrap gap-1">
-        {odjel.vrste.map((v) => {
-          const s = vrsta(v);
-          return <span key={v} className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${s.badge}`}>{s.abbr}</span>;
-        })}
-      </div>
-      <div className="text-[11px] text-gray-500 dark:text-gray-400 space-y-0.5 tabular-nums">
-        {odjel.ha > 0 && <div className="text-[13px] font-semibold text-gray-800 dark:text-gray-100">{fmtBroj(odjel.ha)} ha</div>}
-        {odjel.stabala > 0 && <div>{fmtBroj(odjel.stabala, 0)} st</div>}
-        {odjel.km > 0 && <div>{fmtBroj(odjel.km)} km</div>}
-        <div className="text-gray-400 dark:text-gray-500">{odjel.dani} {odjel.dani === 1 ? "dan" : "dana"} rada</div>
-      </div>
-    </Link>
   );
 }

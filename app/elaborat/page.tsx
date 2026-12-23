@@ -16,10 +16,7 @@ export default function ElaboratPage() {
   if (authLoading || !session) return null;
 
   return (
-    <div
-      className="-mx-4 -my-6 flex flex-col"
-      style={{ height: "calc(100dvh - 3.5rem)", minHeight: "calc(100vh - 3.5rem)" }}
-    >
+    <div data-siroko className="flex h-full flex-col">
       {/* Header bar */}
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-2 bg-green-50 dark:bg-green-950/40 border-b border-green-200 dark:border-green-800 flex-shrink-0">
         <span className="text-sm font-medium text-green-800 dark:text-green-200 leading-snug">

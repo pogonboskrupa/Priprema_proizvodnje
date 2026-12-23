@@ -341,8 +341,8 @@ export async function setPlanHa(korisnikId: string, year: number, planHa: number
 
 const ZAKLJ_DOC = 'zakljucavanje';
 
-export async function getZakljucanoDo(): Promise<ZakljucanoDo> {
-  const raw = await getById('postavke', postavkeDocId(ZAKLJ_DOC)).catch(() => null);
+export async function getZakljucanoDo(sumarijaId: string | null = aktivniOpseg()): Promise<ZakljucanoDo> {
+  const raw = await getById('postavke', postavkeDocId(ZAKLJ_DOC, sumarijaId)).catch(() => null);
   return (raw?.zakljucanoDo as string | null | undefined) ?? null;
 }
 
