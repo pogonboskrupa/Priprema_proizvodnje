@@ -60,6 +60,22 @@ export function godinaPlanaOdjela(o: Odjel, do_ = new Date().getFullYear()): num
   return null;
 }
 
+/** Koliko godina unaprijed se može planirati (trajanje šumskogospodarske osnove) */
+export const PLAN_UNAPRIJED = 10;
+
+/** Godine doznake u kojima odjel ima plan, od najranije */
+export function planoviOdjela(o: Odjel, tekuca = new Date().getFullYear()): number[] {
+  const godine = new Set([EVIDENCIJA_OD, ...Object.keys(o.poGodini ?? {}).map(Number)]);
+  return [...godine].filter((g) => jeUPlanu(o, g, tekuca)).sort((a, b) => a - b);
+}
+
+/** Sve godine za pregled: od prve evidencije do naredne, i svaka kasnija koja već ima plan; najnovija prva */
+export function godinePlanova(odjeli: readonly Odjel[], tekuca = new Date().getFullYear()): number[] {
+  const godine = new Set(odjeli.flatMap((o) => planoviOdjela(o, tekuca)));
+  for (let g = EVIDENCIJA_OD; g <= tekuca + 1; g++) godine.add(g);
+  return [...godine].sort((a, b) => b - a);
+}
+
 /** Stara rješenja (bez godine) stoje na korisniku i važe za prvu godinu: odjelId → korisnikId */
 export function staraRjesenja(korisnici: readonly Pick<Korisnik, "id" | "odjeliRjesenjaIds">[]): Map<string, string> {
   return new Map(korisnici.flatMap((k) => (k.odjeliRjesenjaIds ?? []).map((id) => [id, k.id] as const)));
@@ -84,9 +100,10 @@ export type StavkaPlana =
   | { novi: { gj: string; broj: string; povrsina: number }; polja: OdjelGodina };
 
 /** Odjel iz prošlogodišnjeg plana kojem doznaka ili vlake nisu završene, a u ovom planu ga još nema */
-export function jeZaPrenos(o: Odjel, godina: number): boolean {
+export function jeZaPrenos(o: Odjel, godina: number, tekuca = new Date().getFullYear()): boolean {
   const prosla = godina - 1;
-  if (prosla < EVIDENCIJA_OD || o.arhiviran || !jeUPlanu(o, prosla) || jeUPlanu(o, godina)) return false;
+  // u planu koji još nije počeo ništa nije "nezavršeno"
+  if (prosla > tekuca || prosla < EVIDENCIJA_OD || o.arhiviran || !jeUPlanu(o, prosla) || jeUPlanu(o, godina)) return false;
   const s = odjelZaGodinu(o, prosla);
   return !(s.doznaceno && s.vlakeProjektovane);
 }

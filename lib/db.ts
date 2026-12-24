@@ -123,6 +123,12 @@ export async function arhivirajKorisnika(k: Korisnik, arhiviran: boolean): Promi
 export type RjesenjeResult = { ok: true } | { ok: false; ownerId: string };
 
 /**
+ * Projektant dobija odjel u listu "Moji odjeli" samo za tekući i naredni plan. Odjeli iz kasnijih planova
+ * pojave se sami kad njihova godina dođe (stranica čita i rješenja), da lista ne bude puna unaprijed.
+ */
+const uMojeOdjele = (godina: number) => godina <= new Date().getFullYear() + 1;
+
+/**
  * Projektant s rješenjem za odjel u planu jedne godine (null = ukloni). Transakcija nad odjelom:
  * dva istovremena preuzimanja ne mogu oba proći.
  * samoZa: mijenja samo ako je odjel slobodan ili ga već ima taj korisnik; bez njega (admin) uvijek.
@@ -144,8 +150,7 @@ export async function postaviProjektanta(
     if (samoZa && vlasnik && vlasnik !== samoZa) return { ok: false, ownerId: vlasnik };
     const updatedAt = Timestamp.now();
     tx.update(ref, { [`poGodini.${godina}.projektantId`]: korisnikId, updatedAt });
-    // novi vlasnik dobija odjel i u svoju listu "Moji odjeli"
-    if (korisnikId) tx.update(doc(db, 'users', korisnikId), { odjeliIds: arrayUnion(odjelId), updatedAt });
+    if (korisnikId && uMojeOdjele(godina)) tx.update(doc(db, 'users', korisnikId), { odjeliIds: arrayUnion(odjelId), updatedAt });
     return { ok: true };
   });
 }
@@ -245,7 +250,7 @@ export async function upisiUPlan(godina: number, stavke: readonly StavkaPlana[])
         data: { ...s.novi, poGodini: planNovogOdjela(godina, s.polja), ...(sumarijaId && { sumarijaId }) } });
   // projektant dobija odjele i u svoju listu "Moji odjeli"
   const poKorisniku = new Map<string, string[]>();
-  for (const o of odjeli) if (o.projektantId) poKorisniku.set(o.projektantId, [...(poKorisniku.get(o.projektantId) ?? []), o.id]);
+  for (const o of odjeli) if (o.projektantId && uMojeOdjele(godina)) poKorisniku.set(o.projektantId, [...(poKorisniku.get(o.projektantId) ?? []), o.id]);
   await upisiPaket([
     ...odjeli,
     ...[...poKorisniku].map(([id, ids]) => ({ col: 'users', id, data: { odjeliIds: arrayUnion(...ids) } })),

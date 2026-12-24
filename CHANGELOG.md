@@ -13,6 +13,15 @@ Gdje promijeniti verziju: `lib/version.ts`, konstanta `VERSION`.
 
 ---
 
+## [2.0.1] — 2026-12-24
+
+### Plan doznake za kasnije godine
+- Uz izbor godine nova lista **Kasnije godine**: plan se može praviti do 10 godina unaprijed; uz godinu piše koliko odjela već ima
+- Lista "Nisu u planu" pokazuje sve planove odjela, da se isti odjel ne planira dva puta
+- Prenos nezavršenih se nudi samo iz plana koji je već počeo
+- Odjeli iz kasnijih planova pojave se projektantu u Moji odjeli tek kad dođe njihova godina doznake
+- Arhiva godina prikazuje i kasnije godine koje imaju plan
+
 ## [2.0.0] — 2026-12-24
 
 ### Arhiva godina, faza 3 (zaključavanje i plan naspram ostvarenog)

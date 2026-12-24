@@ -197,7 +197,7 @@ export default function OdjeliPage() {
   const odjeli: OdjelRed[] = sviOdjeli
     .filter((o) => jeUPlanu(o, godina, tekuca) && (!o.arhiviran || godina < tekuca))
     .map((o) => ({ ...o, ...odjelZaGodinu(o, godina) }));
-  const zaPrenos = sviOdjeli.filter((o) => jeZaPrenos(o, godina)).sort(cmpOdjel);
+  const zaPrenos = sviOdjeli.filter((o) => jeZaPrenos(o, godina, tekuca)).sort(cmpOdjel);
   // prelazak na godinu bez nezavršenih vraća na obični unos
   const prikaz: Nacin = nacin === "prenos" && zaPrenos.length === 0 ? "jedan" : nacin;
   const vanPlana = sviOdjeli.filter((o) => !o.arhiviran && !jeUPlanu(o, godina, tekuca)).sort(cmpOdjel);

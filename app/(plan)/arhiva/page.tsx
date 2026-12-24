@@ -9,8 +9,7 @@ import { getKorisnici, getOdjeli, getRadUOdjelima, otkljucajPlan, zakljuciPlan }
 import {
   jeZavrsen, ostvarenoPoPlanu, redoviPlana, zbirPlana, type RadUOdjelu, type RedArhive, type ZbirPlana,
 } from "@/lib/arhiva-plana";
-import { godineEvidencije } from "@/lib/godine";
-import { godinaSjece, staraRjesenja } from "@/lib/plan-sjece";
+import { godinaSjece, godinePlanova, staraRjesenja } from "@/lib/plan-sjece";
 import { jeSuperAdmin } from "@/lib/sumarija";
 import { porukaGreske } from "@/lib/zakljucavanje";
 import { cmpOdjel, fmtDate } from "@/lib/format";
@@ -63,11 +62,11 @@ function Arhiva() {
     if (!podaci) return [];
     const ostvareno = ostvarenoPoPlanu(podaci.odjeli, podaci.rad);
     const stara = staraRjesenja(podaci.korisnici);
-    return godineEvidencije({ iSljedeca: true }).map((g) => {
+    return godinePlanova(podaci.odjeli, tekuca).map((g) => {
       const redovi = redoviPlana(podaci.odjeli, g, ostvareno, stara, (o) => odjelZakljucan(o, g));
       return { godina: g, redovi, zbir: zbirPlana(redovi) };
     });
-  }, [podaci, odjelZakljucan]);
+  }, [podaci, tekuca, odjelZakljucan]);
 
   if (!podaci) return <p role={greska ? "alert" : undefined} className={`text-sm ${greska ? "text-red-700 dark:text-red-300" : "text-gray-400"}`}>{greska || "Učitavanje…"}</p>;
 

@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import type { Odjel } from "@/lib/types";
-import { godinaPlanaOdjela, godinaSjece } from "@/lib/plan-sjece";
+import { godinaSjece, planoviOdjela } from "@/lib/plan-sjece";
 import { fmtFiksno } from "@/lib/format";
 
 /** Postojeći odjeli koji nisu u planu odabrane godine; više njih se dodaje odjednom */
@@ -49,7 +49,8 @@ export function VanPlana({ odjeli, godina, otvoreno, snima, onDodaj }: {
           </div>
           <ul className="grid max-h-[26rem] gap-px overflow-y-auto bg-gray-100 dark:bg-gray-800 sm:grid-cols-2 xl:grid-cols-3">
             {odjeli.map((o) => {
-              const zadnja = godinaPlanaOdjela(o, godina - 1);
+              // i kasniji planovi, da se isti odjel ne planira dva puta
+              const planovi = planoviOdjela(o).map(godinaSjece);
               return (
                 <li key={o.id} className="bg-white dark:bg-gray-900">
                   <label className="flex cursor-pointer items-center gap-3 px-4 py-2.5 text-sm hover:bg-green-50/60 dark:hover:bg-green-950/30">
@@ -57,7 +58,7 @@ export function VanPlana({ odjeli, godina, otvoreno, snima, onDodaj }: {
                     <span className="min-w-0">
                       <span className="block truncate font-semibold text-gray-900 dark:text-gray-100">{o.gj} / {o.broj}</span>
                       <span className="block text-xs tabular-nums text-gray-500 dark:text-gray-400">
-                        {fmtFiksno(Number(o.povrsina) || 0, 2)} ha{zadnja !== null ? ` · u planu za sječu ${godinaSjece(zadnja)}` : ""}
+                        {fmtFiksno(Number(o.povrsina) || 0, 2)} ha{planovi.length ? ` · u planu za sječu ${planovi.join(", ")}` : ""}
                       </span>
                     </span>
                   </label>

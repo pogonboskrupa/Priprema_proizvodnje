@@ -7,10 +7,9 @@ export const EVIDENCIJA_OD_DATUM = `${EVIDENCIJA_OD}-01-01`;
 /**
  * Godine evidencije, najnovija prva. Nova godina se pojavljuje sama od 1. januara,
  * a prošle ostaju u listi kao arhiva.
- * iSljedeca: dodaje narednu godinu (za unos plana unaprijed).
  */
-export function godineEvidencije(opts: { iSljedeca?: boolean } = {}): number[] {
-  const zadnja = Math.max(new Date().getFullYear() + (opts.iSljedeca ? 1 : 0), EVIDENCIJA_OD);
+export function godineEvidencije(): number[] {
+  const zadnja = Math.max(new Date().getFullYear(), EVIDENCIJA_OD);
   return Array.from({ length: zadnja - EVIDENCIJA_OD + 1 }, (_, i) => zadnja - i);
 }
 

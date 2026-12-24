@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/context/AuthContext";
 import { useRouter } from "next/navigation";
 import { getMojiOdjeliData, getUcinakPoOdjelima, getKorisnik, getKorisnici, updateKorisnik, postaviProjektanta } from "@/lib/db";
@@ -54,7 +54,15 @@ export default function MojiOdjeliPage() {
   }, [session]);
 
   // učinak se učitava samo za moje odjele i osvježava kad dodam/uklonim odjel
-  const mojiOdjeliKey = (me?.odjeliIds ?? []).join(",");
+  const dodijeljeni = useMemo(() => {
+    if (!me) return [];
+    const st = staraRjesenja(korisnici);
+    return allOdjeli.filter((o) => {
+      const g = godinaPlanaOdjela(o);
+      return g !== null && projektantOdjela(o, g, st) === me.id;
+    }).map((o) => o.id);
+  }, [allOdjeli, korisnici, me]);
+  const mojiOdjeliKey = [...new Set([...(me?.odjeliIds ?? []), ...dodijeljeni])].join(",");
   useEffect(() => {
     if (!mojiOdjeliKey) { setStatsPerOdjel({}); return; }
     let cancelled = false;
@@ -150,7 +158,8 @@ export default function MojiOdjeliPage() {
     );
   }
 
-  const myOdjeliIds = me?.odjeliIds ?? [];
+  // i odjeli dodijeljeni u ranije napravljenom planu čija je godina došla
+  const myOdjeliIds = [...new Set([...(me?.odjeliIds ?? []), ...dodijeljeni])];
   // zadnje rađeni odjeli prvi; allOdjeli je već po GJ/broju pa stabilni sort čuva taj redoslijed za ostale
   const myOdjeli = allOdjeli
     .filter((o) => myOdjeliIds.includes(o.id))
