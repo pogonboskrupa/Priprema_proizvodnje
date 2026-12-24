@@ -13,6 +13,16 @@ Gdje promijeniti verziju: `lib/version.ts`, konstanta `VERSION`.
 
 ---
 
+## [1.9.9] — 2026-12-24
+
+### Arhiva godina, faza 2 (priprema novog plana)
+- **Zalijepi iz Excela:** GJ, odjel, ha, četinari, lišćari i projektant za cijeli plan odjednom, s pregledom prije snimanja; neispravni redovi ostaju za popravku
+- **Nezavršeni iz prošle sječe:** u novi plan ide samo ostatak (ha iz unosa, m³ = plan − realizacija), s mogućnošću ispravke; stara godina se ne mijenja
+- Lista se snima kao jedan upis: ili sve ili ništa
+- Površina ostatka važi samo za taj plan; ispravka ne dira ranije godine
+- Odjeli nose oznaku "ostatak iz 2027" odnosno "ostatak ide u 2028"
+- Ispravka: "1.480" upisano kao m³ u Planu doznake čita se kao 1480, a ne 1,48
+
 ## [1.9.8] — 2026-12-24
 
 ### Arhiva godina, faza 1 (plan po godini sječe)

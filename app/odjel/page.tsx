@@ -64,7 +64,16 @@ function OdjelPregled() {
     const rad = (data?.unosi ?? []).filter((u) => u.vrsta === "DOZNAKA" || u.vrsta === "VLAKA");
     return godina === "sve" ? rad : rad.filter((u) => u.datum.startsWith(String(godina)));
   }, [data, godina]);
-  const povrsina = Number(data?.odjel?.povrsina) || 0;
+  const o = data?.odjel ?? null;
+  const { planGodina, plan, povrsina } = useMemo(() => {
+    const odjel = data?.odjel;
+    // rad u januaru može još pripadati prošlogodišnjem planu, pa se status čita iz plana na kojem se odjel vodi
+    const planGodina = odjel ? godinaPlanaOdjela(odjel, godina === "sve" ? tekuca : godina) : null;
+    const plan = odjel && planGodina !== null ? odjelZaGodinu(odjel, planGodina) : null;
+    // ostatak iz prošle godine ima manju površinu; "Sve" gleda cijeli odjel
+    const povrsina = (godina !== "sve" && plan ? plan.povrsina : Number(odjel?.povrsina)) || 0;
+    return { planGodina, plan, povrsina };
+  }, [data, godina, tekuca]);
   const st = useMemo(() => statistikaOdjela(unosi, povrsina), [unosi, povrsina]);
   const projektantBoja = useMemo(() => {
     const ids = [...new Set(unosi.map((u) => u.inzinjerId).filter(Boolean))];
@@ -76,10 +85,6 @@ function OdjelPregled() {
   if (err && !data) return <Poruka tekst={err} />;
   if (!data) return <div className="py-16 text-center text-sm text-gray-400">Učitavam odjel…</div>;
 
-  const o = data.odjel;
-  // rad u januaru može još pripadati prošlogodišnjem planu, pa se status čita iz plana na kojem se odjel vodi
-  const planGodina = o ? godinaPlanaOdjela(o, godina === "sve" ? tekuca : godina) : null;
-  const plan = o && planGodina !== null ? odjelZaGodinu(o, planGodina) : null;
   const naziv = o ? `${o.gj} / ${o.broj}` : "Nepoznat odjel";
   const dnevnik = [...unosi].reverse();
   function ucinakVrijednost(u: (typeof dnevnik)[number]): number {

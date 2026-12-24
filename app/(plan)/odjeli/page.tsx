@@ -3,9 +3,12 @@ import { jeProjektant } from "@/lib/sumarija";
 import { useEffect, useState } from "react";
 import { SortTh, sortiraj, type SortStanje } from "@/components/SortTh";
 import { getOdjeli, createOdjel, updateOdjel, updateOdjelGodina, arhivirajOdjel, getKorisnici, postaviProjektanta } from "@/lib/db";
-import { godinaSjece, izmijeniGodinu, jeUPlanu, odjelZaGodinu, projektantOdjela, staraRjesenja, type StanjeOdjela } from "@/lib/plan-sjece";
+import { godinaSjece, izmijeniGodinu, jeUPlanu, jeZaPrenos, odjelZaGodinu, projektantOdjela, staraRjesenja, type StanjeOdjela } from "@/lib/plan-sjece";
 import { useGodinaPlana } from "@/context/GodinaPlanaContext";
 import { VanPlana } from "@/components/plan/VanPlana";
+import { ZalijepiOdjele } from "@/components/plan/ZalijepiOdjele";
+import { PrenosNezavrsenih } from "@/components/plan/PrenosNezavrsenih";
+import { kljucOdjela } from "@/lib/uvoz-plana";
 import { useAuth } from "@/context/AuthContext";
 import { useRouter } from "next/navigation";
 import type { Korisnik, Odjel, OdjelGodina } from "@/lib/types";
@@ -16,6 +19,7 @@ type SortKljuc = "broj" | "povrsina" | "projektant" | "doznaka" | "vlake" | "zad
 
 type OdjelRed = Odjel & StanjeOdjela;
 
+type Nacin = "jedan" | "grupno" | "excel" | "prenos";
 type BulkRow = { broj: string; povrsina: string };
 
 type StatusFilter = "svi" | "aktivni" | "neodradjeni" | "odradjeni" | "bezDoznake" | "bezVlaka";
@@ -104,7 +108,7 @@ export default function OdjeliPage() {
   const [editId, setEditId] = useState<string | null>(null);
 
   // Grupni unos
-  const [bulkMode, setBulkMode] = useState(false);
+  const [nacin, setNacin] = useState<Nacin>("jedan");
   const [bulkGj, setBulkGj] = useState("");
   const [bulkRows, setBulkRows] = useState<BulkRow[]>([
     { broj: "", povrsina: "" },
@@ -190,6 +194,9 @@ export default function OdjeliPage() {
   const odjeli: OdjelRed[] = sviOdjeli
     .filter((o) => jeUPlanu(o, godina, tekuca) && (!o.arhiviran || godina < tekuca))
     .map((o) => ({ ...o, ...odjelZaGodinu(o, godina) }));
+  const zaPrenos = sviOdjeli.filter((o) => jeZaPrenos(o, godina)).sort(cmpOdjel);
+  // prelazak na godinu bez nezavršenih vraća na obični unos
+  const prikaz: Nacin = nacin === "prenos" && zaPrenos.length === 0 ? "jedan" : nacin;
   const vanPlana = sviOdjeli.filter((o) => !o.arhiviran && !jeUPlanu(o, godina, tekuca)).sort(cmpOdjel);
   const arhivirani = sviOdjeli.filter((o) => o.arhiviran);
   const odjeliProjektanta = !projektantFilter
@@ -199,9 +206,8 @@ export default function OdjeliPage() {
   const izabraniProjektant = korisnici.find((k) => k.id === projektantFilter);
 
   // isti odjel dva puta bi raspolovio unose i izvještaje; arhiva se računa (može se vratiti)
-  const kljuc = (gj: string, broj: string) => `${gj.trim().toUpperCase()}|${broj.trim().toUpperCase()}`;
   const nadji = (gj: string, broj: string, exceptId?: string | null) =>
-    sviOdjeli.find((o) => o.id !== exceptId && kljuc(o.gj, o.broj) === kljuc(gj, broj));
+    sviOdjeli.find((o) => o.id !== exceptId && kljucOdjela(o.gj, o.broj) === kljucOdjela(gj, broj));
   function duplikatPoruka(gj: string, broj: string, exceptId?: string | null): string | null {
     const d = nadji(gj, broj, exceptId);
     if (!d) return null;
@@ -250,6 +256,19 @@ export default function OdjeliPage() {
     return n;
   }
 
+  /** Površina koja važi samo za ovaj plan mijenja se u planu, inače na odjelu */
+  async function snimiIzmjenu(id: string, gj: string, broj: string, povrsina: number) {
+    const samoUPlanu = sviOdjeli.find((o) => o.id === id)?.poGodini?.[godina]?.povrsina !== undefined;
+    await updateOdjel(id, { gj, broj, ...(!samoUPlanu && { povrsina }) });
+    if (samoUPlanu) await updateOdjelGodina(id, godina, { povrsina });
+  }
+
+  async function snimljenaLista(poruka: string) {
+    setErr("");
+    setInfo(poruka);
+    await load();
+  }
+
   // ── Pojedinačni submit ─────────────────────────────────────────────────────
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -263,7 +282,7 @@ export default function OdjeliPage() {
     setLoading(true);
     try {
       const data = { gj: form.gj.trim(), broj: form.broj.trim(), povrsina };
-      if (editId) await updateOdjel(editId, data);
+      if (editId) await snimiIzmjenu(editId, data.gj, data.broj, povrsina);
       else if (postojeci) {
         await updateOdjelGodina(postojeci.id, godina, { uPlanu: true });
         setInfo(`Odjel ${postojeci.gj} / ${postojeci.broj} već postoji, pa je samo dodan u plan (površina ostaje ${fmtFiksno(Number(postojeci.povrsina) || 0, 2)} ha).`);
@@ -290,7 +309,7 @@ export default function OdjeliPage() {
     if (bad) { setErr(`Neispravna površina za odjel ${bad.broj}.`); return; }
     const uListi = new Set<string>();
     for (const r of parsed) {
-      const k = kljuc(bulkGj, r.broj);
+      const k = kljucOdjela(bulkGj, r.broj);
       if (uListi.has(k)) { setErr(`Odjel ${r.broj} je dva puta u listi.`); return; }
       uListi.add(k);
       const dup = zaDodatiUPlan(bulkGj, r.broj) ? null : duplikatPoruka(bulkGj, r.broj);
@@ -332,7 +351,7 @@ export default function OdjeliPage() {
   }
 
   function startEdit(o: Odjel) {
-    setBulkMode(false);
+    setNacin("jedan");
     setEditId(o.id);
     setForm({ gj: o.gj, broj: o.broj, povrsina: String(o.povrsina) });
   }
@@ -350,7 +369,7 @@ export default function OdjeliPage() {
     if (dup) { setErr(dup); return; }
     setLoading(true);
     try {
-      await updateOdjel(editId, { gj: form.gj.trim(), broj: form.broj.trim(), povrsina });
+      await snimiIzmjenu(editId, form.gj.trim(), form.broj.trim(), povrsina);
       setEditId(null);
       setForm({ gj: "", broj: "", povrsina: "" });
     } catch {
@@ -361,8 +380,9 @@ export default function OdjeliPage() {
     }
   }
 
-  function switchMode(bulk: boolean) {
-    setBulkMode(bulk);
+  function switchMode(n: Nacin) {
+    setNacin(n);
+    setErr("");
     setEditId(null);
     setForm({ gj: "", broj: "", povrsina: "" });
   }
@@ -430,28 +450,32 @@ export default function OdjeliPage() {
 
       {/* Mode toggle (samo kad nije edit) */}
       {!editId && (
-        <div className="flex gap-2 mb-4 print:hidden">
-          <button
-            onClick={() => switchMode(false)}
-            className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
-              !bulkMode ? "bg-green-700 text-white" : "bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700"
-            }`}
-          >
-            Pojedinačno
-          </button>
-          <button
-            onClick={() => switchMode(true)}
-            className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
-              bulkMode ? "bg-green-700 text-white" : "bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700"
-            }`}
-          >
-            Grupni unos (više odjela)
-          </button>
+        <div role="group" aria-label="Način dodavanja odjela" className="flex flex-wrap gap-2 mb-4 print:hidden">
+          {([
+            ["jedan", "Pojedinačno"],
+            ["grupno", "Grupni unos (više odjela)"],
+            ["excel", "Zalijepi iz Excela"],
+            ...(zaPrenos.length ? [["prenos", `Nezavršeni iz ${sjeca - 1} (${zaPrenos.length})`] as const] : []),
+          ] as const).map(([n, naziv]) => (
+            <button key={n} type="button" aria-pressed={prikaz === n} onClick={() => switchMode(n)}
+              className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
+                prikaz === n ? "bg-green-700 text-white" : "bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700"
+              }`}>
+              {naziv}
+            </button>
+          ))}
         </div>
       )}
 
+      {prikaz === "excel" && (sumarijaId === null
+        ? <p className="mb-6 rounded-xl border border-dashed border-gray-300 dark:border-gray-700 px-4 py-6 text-sm text-gray-600 dark:text-gray-300">{bezSumarije}</p>
+        : <ZalijepiOdjele key={`excel-${godina}`} odjeli={sviOdjeli} projektanti={projektanti} godina={godina} onSnimljeno={snimljenaLista} />)}
+      {prikaz === "prenos" && (
+        <PrenosNezavrsenih key={`prenos-${godina}`} odjeli={zaPrenos} projektanti={projektanti} stara={stara} godina={godina} onSnimljeno={snimljenaLista} />
+      )}
+
       {/* ── Pojedinačna forma ─────────────────────────────────────────────── */}
-      {!bulkMode && (
+      {prikaz === "jedan" && (
         <form
           onSubmit={handleSubmit}
           className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm p-5 mb-6 grid grid-cols-1 sm:grid-cols-4 gap-3 print:hidden"
@@ -510,7 +534,7 @@ export default function OdjeliPage() {
       )}
 
       {/* ── Grupna forma ──────────────────────────────────────────────────── */}
-      {bulkMode && (
+      {prikaz === "grupno" && (
         <form
           onSubmit={handleBulkSubmit}
           className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm p-5 mb-6 space-y-4 print:hidden"
@@ -732,6 +756,7 @@ export default function OdjeliPage() {
                                   className="w-full border border-blue-400 rounded px-1.5 py-0.5 text-sm font-mono bg-white dark:bg-gray-800 dark:text-gray-100 outline-none"
                                 />
                               ) : o.broj}
+                              {editId !== o.id && <PrenosOznaka o={o} godina={godina} />}
                             </td>
                             <td className="px-3 py-2.5 text-right tabular-nums text-gray-800 dark:text-gray-200">
                               {editId === o.id ? (
@@ -833,7 +858,7 @@ export default function OdjeliPage() {
         })()
       )}
 
-      <VanPlana key={godina} odjeli={vanPlana} godina={godina} otvoreno={odjeli.length === 0} snima={dodajeUPlan} onDodaj={dodajUPlan} />
+      <VanPlana key={`van-${godina}`} odjeli={vanPlana} godina={godina} otvoreno={odjeli.length === 0} snima={dodajeUPlan} onDodaj={dodajUPlan} />
 
       {arhivirani.length > 0 && (
         <div className="mt-6">
@@ -871,5 +896,18 @@ export default function OdjeliPage() {
         />
       )}
     </div>
+  );
+}
+
+/** Odjel prenesen iz prošle godine, ili prenesen dalje u narednu */
+function PrenosOznaka({ o, godina }: { o: Odjel; godina: number }) {
+  const iz = o.poGodini?.[godina]?.prenesenoIz;
+  const naredna = o.poGodini?.[godina + 1];
+  const dalje = naredna?.prenesenoIz === godina && naredna.uPlanu;
+  if (iz === undefined && !dalje) return null;
+  return (
+    <span className="ml-2 whitespace-nowrap rounded-full bg-amber-100 dark:bg-amber-900/50 px-2 py-0.5 font-sans text-[11px] font-semibold text-amber-800 dark:text-amber-200">
+      {iz !== undefined ? `ostatak iz ${godinaSjece(iz)}` : `ostatak ide u ${godinaSjece(godina + 1)}`}
+    </span>
   );
 }

@@ -16,6 +16,8 @@ import {
   doc,
   authReady,
   runTransaction,
+  upisiPaket,
+  noviId,
   arrayUnion,
   setDocById,
   deleteField,
@@ -24,7 +26,7 @@ import {
 import type { Odjel, OdjelGodina, Inzinjer, UnosRada, UnosRadaForm, Korisnik, PomocniRadnik, VrstaPomocnog, VrstaRada } from './types';
 import { localDateStr, cmpOdjel } from './format';
 import { EVIDENCIJA_OD } from './godine';
-import { projektantOdjela, staraRjesenja } from './plan-sjece';
+import { projektantOdjela, staraRjesenja, type StavkaPlana } from './plan-sjece';
 import { ODSUSTVA } from './vrste';
 import { agregirajPoSumarijama, type RedSumarije, type UnosZaZbir } from './po-sumarijama';
 import { saZadanim, zadanePostavke, ZADANE_POSTAVKE, type IzvjestajPostavke } from './izvjestaj-postavke';
@@ -206,12 +208,14 @@ export async function getOdjeli(opts: { ukljuciArhivirane?: boolean; saBrojem?: 
     .sort(cmpOdjel);
 }
 
+// bez izričitog "nije u planu" odjel dodan za kasniju godinu pojavio bi se i u 2026
+const planNovogOdjela = (godina: number, polja: OdjelGodina): Record<string, OdjelGodina> =>
+  ({ [EVIDENCIJA_OD]: { uPlanu: false }, [godina]: { ...polja, uPlanu: true } });
+
 /** Novi odjel ulazi u plan zadane godine doznake */
 export async function createOdjel(data: { gj: string; broj: string; povrsina: number }, godina: number): Promise<Odjel> {
   const sumarijaId = aktivniOpseg();
-  // bez izričitog "nije u planu" odjel dodan za kasniju godinu pojavio bi se i u 2026
-  const poGodini: Record<string, OdjelGodina> = { [EVIDENCIJA_OD]: { uPlanu: false }, [godina]: { uPlanu: true } };
-  const raw = await create('odjeli', { ...data, poGodini, ...(sumarijaId && { sumarijaId }) } as Record<string, unknown>);
+  const raw = await create('odjeli', { ...data, poGodini: planNovogOdjela(godina, {}), ...(sumarijaId && { sumarijaId }) } as Record<string, unknown>);
   return raw as unknown as Odjel;
 }
 
@@ -223,12 +227,30 @@ export async function updateOdjel(
   return raw as unknown as Odjel;
 }
 
+const poljaGodine = (godina: number, g: OdjelGodina): Record<string, unknown> =>
+  Object.fromEntries(Object.entries(g).map(([k, v]) => [`poGodini.${godina}.${k}`, v]));
+
+/** Cijela lista (Excel ili prenos) kao jedan upis, da prekid ne ostavi pola plana */
+export async function upisiUPlan(godina: number, stavke: readonly StavkaPlana[]): Promise<void> {
+  const sumarijaId = aktivniOpseg();
+  const odjeli = stavke.map((s) => 'id' in s
+    ? { col: 'odjeli', id: s.id, projektantId: s.polja.projektantId, data: poljaGodine(godina, { ...s.polja, uPlanu: true }) }
+    : { col: 'odjeli', id: noviId('odjeli'), projektantId: s.polja.projektantId, novi: true,
+        data: { ...s.novi, poGodini: planNovogOdjela(godina, s.polja), ...(sumarijaId && { sumarijaId }) } });
+  // projektant dobija odjele i u svoju listu "Moji odjeli"
+  const poKorisniku = new Map<string, string[]>();
+  for (const o of odjeli) if (o.projektantId) poKorisniku.set(o.projektantId, [...(poKorisniku.get(o.projektantId) ?? []), o.id]);
+  await upisiPaket([
+    ...odjeli,
+    ...[...poKorisniku].map(([id, ids]) => ({ col: 'users', id, data: { odjeliIds: arrayUnion(...ids) } })),
+  ]);
+}
+
 /** Mijenja samo navedena polja te godine; ostala polja i ostale godine ostaju */
 export async function updateOdjelGodina(
   id: string, year: number, g: Omit<OdjelGodina, 'projektantId'>, povrsina?: number,
 ): Promise<void> {
-  const polja = Object.fromEntries(Object.entries(g).map(([k, v]) => [`poGodini.${year}.${k}`, v]));
-  await update('odjeli', id, { ...polja, ...(povrsina !== undefined && { povrsina }) });
+  await update('odjeli', id, { ...poljaGodine(year, g), ...(povrsina !== undefined && { povrsina }) });
 }
 
 export async function arhivirajOdjel(id: string, arhiviran: boolean): Promise<void> {
@@ -701,8 +723,8 @@ export async function getMojiOdjeliData(): Promise<{
 
 export type OdjelUcinak = { ha: number; stabala: number; km: number; zadnjiRad?: string };
 
-/** Ukupan rad svih projektanata, ali samo u traženim odjelima (ne cijela baza) */
-export async function getUcinakPoOdjelima(odjelIds: readonly string[]): Promise<Record<string, OdjelUcinak>> {
+/** Ukupan rad svih projektanata, ali samo u traženim odjelima (ne cijela baza); od = prvi dan "YYYY-MM-DD" */
+export async function getUcinakPoOdjelima(odjelIds: readonly string[], od = ''): Promise<Record<string, OdjelUcinak>> {
   const chunks: string[][] = [];
   for (let i = 0; i < odjelIds.length; i += 30) chunks.push(odjelIds.slice(i, i + 30)); // limit za "in"
   const results = await Promise.all(chunks.map((c) => queryColFresh('unosi', [where('odjelId', 'in', c)])));
@@ -710,8 +732,9 @@ export async function getUcinakPoOdjelima(odjelIds: readonly string[]): Promise<
   const stats: Record<string, OdjelUcinak> = {};
   for (const u of results.flat()) {
     const odjelId = u.odjelId as string;
-    if (!stats[odjelId]) stats[odjelId] = { ha: 0, stabala: 0, km: 0 };
     const d = String(u.datum ?? '').slice(0, 10);
+    if (d < od) continue;
+    if (!stats[odjelId]) stats[odjelId] = { ha: 0, stabala: 0, km: 0 };
     if (d > (stats[odjelId].zadnjiRad ?? '')) stats[odjelId].zadnjiRad = d;
     if (u.vrsta === 'DOZNAKA') {
       stats[odjelId].ha += Number(u.hektari) || 0;

@@ -40,6 +40,10 @@ export interface OdjelGodina {
   real_cet?: number;
   real_lis?: number;
   uPlanu?: boolean;
+  /** Površina samo za ovaj plan (npr. ostatak nezavršenog odjela); bez nje važi površina odjela */
+  povrsina?: number;
+  /** Godina doznake iz koje je ostatak prenesen */
+  prenesenoIz?: number;
   doznaceno?: boolean;
   vlakeProjektovane?: boolean;
   /** Projektant s rješenjem; null = izričito nije dodijeljen */

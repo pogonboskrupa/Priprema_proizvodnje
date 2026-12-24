@@ -44,6 +44,12 @@ export function parseDecimal(s: string): number | null {
   return Number.isFinite(n) && n >= 0 ? n : NaN;
 }
 
+/** m³: kao parseDecimal, ali "1.480" bez zareza je hiljadu četiristo osamdeset (tako ga app i Excel prikazuju) */
+export function parseM3(s: string): number | null {
+  const t = s.trim();
+  return parseDecimal(/^\d{1,3}(\.\d{3})+$/.test(t) ? t.replace(/\./g, "") : t);
+}
+
 /** Cijeli broj; "1.234" → 1234 (tačka/zarez = separator hiljada); prazno → null; neispravno → NaN */
 export function parseCount(s: string): number | null {
   const t = s.trim().replace(/[\s.,]/g, "");

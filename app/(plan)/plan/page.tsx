@@ -5,7 +5,7 @@ import { useAuth } from "@/context/AuthContext";
 import { SortTh, sortiraj, type SortStanje } from "@/components/SortTh";
 import { useRouter } from "next/navigation";
 import type { Odjel } from "@/lib/types";
-import { parseDecimal, fmtFiksno } from "@/lib/format";
+import { parseDecimal, parseM3, fmtFiksno } from "@/lib/format";
 import Link from "next/link";
 import { useGodinaPlana } from "@/context/GodinaPlanaContext";
 import { godinaSjece, jeUPlanu, odjelZaGodinu } from "@/lib/plan-sjece";
@@ -147,22 +147,27 @@ export default function PlanPage() {
 
   function startEdit(o: Odjel) {
     setEditId(o.id);
-    setForm({ povrsina: String(o.povrsina || ""), plan_cet: String(o.plan_cet || ""), plan_lis: String(o.plan_lis || ""), real_cet: String(o.real_cet || ""), real_lis: String(o.real_lis || "") });
+    // zarez, da se decimale pri snimanju ne pročitaju kao hiljade
+    const polje = (n?: number) => (n ? String(n).replace(".", ",") : "");
+    setForm({ povrsina: polje(o.povrsina), plan_cet: polje(o.plan_cet), plan_lis: polje(o.plan_lis), real_cet: polje(o.real_cet), real_lis: polje(o.real_lis) });
   }
 
   async function saveEdit() {
     if (!editId) return;
     const values = {
       povrsina: parseDecimal(form.povrsina),
-      plan_cet: parseDecimal(form.plan_cet),
-      plan_lis: parseDecimal(form.plan_lis),
-      real_cet: parseDecimal(form.real_cet),
-      real_lis: parseDecimal(form.real_lis),
+      plan_cet: parseM3(form.plan_cet),
+      plan_lis: parseM3(form.plan_lis),
+      real_cet: parseM3(form.real_cet),
+      real_lis: parseM3(form.real_lis),
     };
     if (Object.values(values).some((v) => Number.isNaN(v))) {
       setErr("Neispravan broj — koristi npr. 1234 ili 12,5.");
       return;
     }
+    // ostatak prenesenog odjela ima svoju površinu; ispravka ne smije promijeniti ranije godine
+    const samoUPlanu = sviOdjeli.find((o) => o.id === editId)?.poGodini?.[year]?.povrsina !== undefined;
+    const povrsina = values.povrsina ?? 0;
     setSaving(true);
     setErr("");
     try {
@@ -171,7 +176,8 @@ export default function PlanPage() {
         plan_lis: values.plan_lis ?? 0,
         real_cet: values.real_cet ?? 0,
         real_lis: values.real_lis ?? 0,
-      }, values.povrsina ?? 0);
+        ...(samoUPlanu && { povrsina }),
+      }, samoUPlanu ? undefined : povrsina);
       setEditId(null);
       loadOdjeli();
     } catch {

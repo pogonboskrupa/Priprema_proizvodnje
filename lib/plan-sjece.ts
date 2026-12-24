@@ -8,6 +8,8 @@ export const godinaSjece = (doznaka: number): number => doznaka + 1;
 export const opisPlana = (doznaka: number): string => `sječa ${godinaSjece(doznaka)} · doznaka ${doznaka}`;
 
 export interface StanjeOdjela {
+  /** Površina u ovom planu */
+  povrsina: number;
   plan_cet: number;
   plan_lis: number;
   real_cet: number;
@@ -26,6 +28,7 @@ export function odjelZaGodinu(o: Odjel, year: number): StanjeOdjela {
   const staro: Partial<Odjel> = year === EVIDENCIJA_OD ? o : {};
   const broj = (k: "plan_cet" | "plan_lis" | "real_cet" | "real_lis") => Number(g[k] ?? staro[k]) || 0;
   return {
+    povrsina: Number(g.povrsina ?? o.povrsina) || 0,
     plan_cet: broj("plan_cet"),
     plan_lis: broj("plan_lis"),
     real_cet: broj("real_cet"),
@@ -73,4 +76,25 @@ export function projektantOdjela(o: Odjel, year: number, stara: ReadonlyMap<stri
 export function izmijeniGodinu(o: Odjel, year: number, izmjena: OdjelGodina): Odjel {
   const k = String(year);
   return { ...o, poGodini: { ...o.poGodini, [k]: { ...o.poGodini?.[k], ...izmjena } } };
+}
+
+/** Upis u plan jedne godine: postojeći odjel ili novi */
+export type StavkaPlana =
+  | { id: string; polja: OdjelGodina }
+  | { novi: { gj: string; broj: string; povrsina: number }; polja: OdjelGodina };
+
+/** Odjel iz prošlogodišnjeg plana kojem doznaka ili vlake nisu završene, a u ovom planu ga još nema */
+export function jeZaPrenos(o: Odjel, godina: number): boolean {
+  const prosla = godina - 1;
+  if (prosla < EVIDENCIJA_OD || o.arhiviran || !jeUPlanu(o, prosla) || jeUPlanu(o, godina)) return false;
+  const s = odjelZaGodinu(o, prosla);
+  return !(s.doznaceno && s.vlakeProjektovane);
+}
+
+const zaokruzi = (n: number) => Math.max(0, Math.round(n * 100) / 100);
+
+/** Šta je ostalo od prošle godine; završena doznaka ne nosi ni ha ni m³ */
+export function ostatakPlana(s: StanjeOdjela, doznacenoHa: number): { ha: number; cet: number; lis: number } {
+  if (s.doznaceno) return { ha: 0, cet: 0, lis: 0 };
+  return { ha: zaokruzi(s.povrsina - doznacenoHa), cet: zaokruzi(s.plan_cet - s.real_cet), lis: zaokruzi(s.plan_lis - s.real_lis) };
 }

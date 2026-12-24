@@ -27,6 +27,7 @@ import {
   onSnapshot,
   limit,
   runTransaction,
+  writeBatch,
   arrayUnion,
   arrayRemove,
   getCountFromServer,
@@ -335,6 +336,26 @@ export function authReady() {
 export async function setDocById(col: string, id: string, data: Record<string, unknown>, opts: { merge?: boolean } = {}): Promise<void> {
   await _authReady;
   await confirmOrQueue(setDoc(doc(db, col, id), { ...data, updatedAt: Timestamp.now() }, { merge: !!opts.merge }));
+}
+
+export interface UpisUPaketu { col: string; id: string; data: Record<string, unknown>; novi?: boolean }
+
+/** ID novog dokumenta prije upisa, da ga drugi upisi u istom paketu mogu koristiti */
+export const noviId = (col: string): string => doc(collection(db, col)).id;
+
+/** Više upisa kao jedan: ili prođu svi ili nijedan (Firestore dopušta 500 po paketu) */
+export async function upisiPaket(upisi: readonly UpisUPaketu[]) {
+  await _authReady;
+  const now = Timestamp.now();
+  for (let i = 0; i < upisi.length; i += 450) {
+    const paket = writeBatch(db);
+    for (const u of upisi.slice(i, i + 450)) {
+      const ref = doc(db, u.col, u.id);
+      if (u.novi) paket.set(ref, { ...u.data, createdAt: now, updatedAt: now });
+      else paket.update(ref, { ...u.data, updatedAt: now });
+    }
+    await confirmOrQueue(paket.commit());
+  }
 }
 
 export { collection, doc, query, where, orderBy, Timestamp, onSnapshot, limit, runTransaction, arrayUnion, arrayRemove, deleteField };
