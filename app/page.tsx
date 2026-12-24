@@ -11,6 +11,7 @@ import {
 import type { Korisnik, UnosRada } from "@/lib/types";
 import { mesecLabel, fmtDateLong, fmtDateShort, localDateStr } from "@/lib/format";
 import { fmtBroj, ucinakLabel } from "@/lib/sihtarica";
+import { opisPlana } from "@/lib/plan-sjece";
 import { prosliMjesecDoDanas } from "@/lib/usporedba";
 import { navFor } from "@/lib/nav";
 import { useSumarije } from "@/hooks/useSumarije";
@@ -393,7 +394,7 @@ function MojPlan({ red, godina }: { red?: PlanProjektantRed; godina: number }) {
   const preostalo = Math.max(red.planHa - red.odradjeno, 0);
   return (
     <section aria-labelledby="plan-naslov">
-      <SectionTitle id="plan-naslov" title="Moj plan doznake" meta={String(godina)} />
+      <SectionTitle id="plan-naslov" title="Moj plan doznake" meta={opisPlana(godina)} />
       <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-4 space-y-3 shadow-sm">
         {red.planHa > 0 ? (
           <>

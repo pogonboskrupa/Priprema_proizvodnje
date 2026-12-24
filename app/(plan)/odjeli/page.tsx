@@ -2,20 +2,25 @@
 import { jeProjektant } from "@/lib/sumarija";
 import { useEffect, useState } from "react";
 import { SortTh, sortiraj, type SortStanje } from "@/components/SortTh";
-import { getOdjeli, createOdjel, updateOdjel, arhivirajOdjel, getKorisnici, dodijeliRjesenje } from "@/lib/db";
+import { getOdjeli, createOdjel, updateOdjel, updateOdjelGodina, arhivirajOdjel, getKorisnici, postaviProjektanta } from "@/lib/db";
+import { godinaSjece, izmijeniGodinu, jeUPlanu, odjelZaGodinu, projektantOdjela, staraRjesenja, type StanjeOdjela } from "@/lib/plan-sjece";
+import { useGodinaPlana } from "@/context/GodinaPlanaContext";
+import { VanPlana } from "@/components/plan/VanPlana";
 import { useAuth } from "@/context/AuthContext";
 import { useRouter } from "next/navigation";
-import type { Korisnik, Odjel } from "@/lib/types";
+import type { Korisnik, Odjel, OdjelGodina } from "@/lib/types";
 import { ConfirmModal } from "@/components/ConfirmModal";
 import { parseDecimal, cmpOdjel, fmtDate, fmtDateShort, localDateStr, fmtFiksno } from "@/lib/format";
 
 type SortKljuc = "broj" | "povrsina" | "projektant" | "doznaka" | "vlake" | "zadnji" | "proj" | "unosi";
 
+type OdjelRed = Odjel & StanjeOdjela;
+
 type BulkRow = { broj: string; povrsina: string };
 
 type StatusFilter = "svi" | "aktivni" | "neodradjeni" | "odradjeni" | "bezDoznake" | "bezVlaka";
 
-const jeOdradjen = (o: Odjel) => !!o.doznaceno && !!o.vlakeProjektovane;
+const jeOdradjen = (o: OdjelRed) => o.doznaceno && o.vlakeProjektovane;
 
 const AKTIVAN_DANA = 30;
 const BEZ_PROJEKTANTA = "__bez__";
@@ -41,7 +46,7 @@ function zadnjiRadLabel(iso?: string): string {
 const cmpPoAktivnosti = (a: Odjel, b: Odjel) =>
   (b.zadnjiRad ?? "").localeCompare(a.zadnjiRad ?? "") || cmpOdjel(a, b);
 
-const FILTERI: { id: StatusFilter; label: string; test: (o: Odjel) => boolean }[] = [
+const FILTERI: { id: StatusFilter; label: string; test: (o: OdjelRed) => boolean }[] = [
   { id: "svi", label: "Svi", test: () => true },
   { id: "aktivni", label: `Aktivni (${AKTIVAN_DANA} d.)`, test: jeAktivan },
   { id: "neodradjeni", label: "Neodrađeni", test: (o) => !jeOdradjen(o) },
@@ -110,6 +115,10 @@ export default function OdjeliPage() {
   const [toggling, setToggling] = useState<string | null>(null); // "<odjelId>-doz" | "<odjelId>-vlak"
   const [confirmState, setConfirmState] = useState<{ msg: string; okLabel?: string; okColor?: "red" | "amber"; onOk: () => void } | null>(null);
   const [err, setErr] = useState("");
+  const [info, setInfo] = useState("");
+  const [dodajeUPlan, setDodajeUPlan] = useState(false);
+  const { godina, tekuca } = useGodinaPlana();
+  const sjeca = godinaSjece(godina);
   const [korisnici, setKorisnici] = useState<Korisnik[]>([]);
   const [rjesenjeSaving, setRjesenjeSaving] = useState<string | null>(null);
   // klik na zaglavlje sortira odjele unutar svake GJ; bez izbora ostaje redoslijed po aktivnosti
@@ -122,7 +131,7 @@ export default function OdjeliPage() {
 
   async function load() {
     try {
-      const [od, ks] = await Promise.all([getOdjeli({ ukljuciArhivirane: true, saBrojem: true }), getKorisnici()]);
+      const [od, ks] = await Promise.all([getOdjeli({ ukljuciArhivirane: true, saBrojem: true }), getKorisnici({ ukljuciArhivirane: true })]);
       setSviOdjeli(od);
       setKorisnici(ks);
     } catch {
@@ -136,29 +145,27 @@ export default function OdjeliPage() {
 
   const projektanti = korisnici.filter((k) => jeProjektant(k) && !k.arhiviran);
   const imeKorisnika = (k: Korisnik) => k.fullName || k.ime;
-  // rješenje za izvedbeni projekat: jedan projektant po odjelu
+  // rješenje za izvedbeni projekat: jedan projektant po odjelu i godini
+  const stara = staraRjesenja(korisnici);
+  const korisnikPoId = new Map(korisnici.map((k) => [k.id, k]));
   const vlasnikRjesenja = new Map<string, Korisnik>();
-  for (const k of korisnici) for (const id of k.odjeliRjesenjaIds ?? []) vlasnikRjesenja.set(id, k);
-
-  // Transakcija ide na server i ne osvježava lokalni cache odmah — ponovno čitanje
-  // korisnika bi vratilo staro stanje, pa se izbor primijeni lokalno (i vrati ako upis padne).
-  function primijeniRjesenje(ks: readonly Korisnik[], odjelId: string, korisnikId: string | null): Korisnik[] {
-    return ks.map((k) => {
-      const rjesenja = (k.odjeliRjesenjaIds ?? []).filter((id) => id !== odjelId);
-      if (k.id !== korisnikId) return rjesenja.length === (k.odjeliRjesenjaIds ?? []).length ? k : { ...k, odjeliRjesenjaIds: rjesenja };
-      const odjeliIds = (k.odjeliIds ?? []).includes(odjelId) ? k.odjeliIds : [...(k.odjeliIds ?? []), odjelId];
-      return { ...k, odjeliRjesenjaIds: [...rjesenja, odjelId], odjeliIds };
-    });
+  for (const o of sviOdjeli) {
+    const k = korisnikPoId.get(projektantOdjela(o, godina, stara) ?? "");
+    if (k) vlasnikRjesenja.set(o.id, k);
   }
 
+  const primijeni = (id: string, izmjena: OdjelGodina) =>
+    setSviOdjeli((prev) => prev.map((x) => (x.id === id ? izmijeniGodinu(x, godina, izmjena) : x)));
+
+  // Transakcija ide na server i ne osvježava lokalni cache odmah, pa se izbor primijeni lokalno
   async function snimiRjesenje(o: Odjel, korisnikId: string | null) {
-    const prije = korisnici;
-    setKorisnici(primijeniRjesenje(prije, o.id, korisnikId));
+    const prije = projektantOdjela(o, godina, stara);
+    primijeni(o.id, { projektantId: korisnikId });
     setRjesenjeSaving(o.id);
     try {
-      await dodijeliRjesenje(o.id, korisnikId);
+      await postaviProjektanta(o.id, godina, korisnikId);
     } catch {
-      setKorisnici(prije);
+      primijeni(o.id, { projektantId: prije });
       setErr("Greška pri snimanju projektanta odjela. Provjeri internet i pokušaj ponovo.");
     } finally {
       setRjesenjeSaving(null);
@@ -171,15 +178,19 @@ export default function OdjeliPage() {
     if (!stari) { snimiRjesenje(o, novi?.id ?? null); return; }
     setConfirmState({
       msg: novi
-        ? `Rješenje za odjel ${o.gj} / ${o.broj} prelazi s ${imeKorisnika(stari)} na ${imeKorisnika(novi)}?`
-        : `Ukloniti ${imeKorisnika(stari)} kao projektanta odjela ${o.gj} / ${o.broj}?`,
+        ? `Sječa ${sjeca}: rješenje za odjel ${o.gj} / ${o.broj} prelazi s ${imeKorisnika(stari)} na ${imeKorisnika(novi)}?`
+        : `Ukloniti ${imeKorisnika(stari)} kao projektanta odjela ${o.gj} / ${o.broj} za sječu ${sjeca}?`,
       okLabel: novi ? "Prebaci" : "Ukloni",
       okColor: "amber",
       onOk: () => { setConfirmState(null); snimiRjesenje(o, novi?.id ?? null); },
     });
   }
 
-  const odjeli = sviOdjeli.filter((o) => !o.arhiviran);
+  // arhivirani odjel ostaje vidljiv u planovima prošlih godina
+  const odjeli: OdjelRed[] = sviOdjeli
+    .filter((o) => jeUPlanu(o, godina, tekuca) && (!o.arhiviran || godina < tekuca))
+    .map((o) => ({ ...o, ...odjelZaGodinu(o, godina) }));
+  const vanPlana = sviOdjeli.filter((o) => !o.arhiviran && !jeUPlanu(o, godina, tekuca)).sort(cmpOdjel);
   const arhivirani = sviOdjeli.filter((o) => o.arhiviran);
   const odjeliProjektanta = !projektantFilter
     ? odjeli
@@ -189,9 +200,47 @@ export default function OdjeliPage() {
 
   // isti odjel dva puta bi raspolovio unose i izvještaje; arhiva se računa (može se vratiti)
   const kljuc = (gj: string, broj: string) => `${gj.trim().toUpperCase()}|${broj.trim().toUpperCase()}`;
+  const nadji = (gj: string, broj: string, exceptId?: string | null) =>
+    sviOdjeli.find((o) => o.id !== exceptId && kljuc(o.gj, o.broj) === kljuc(gj, broj));
   function duplikatPoruka(gj: string, broj: string, exceptId?: string | null): string | null {
-    const d = sviOdjeli.find((o) => o.id !== exceptId && kljuc(o.gj, o.broj) === kljuc(gj, broj));
-    return d ? `Odjel ${d.gj} / ${d.broj} već postoji${d.arhiviran ? " (u arhivi — vrati ga iz arhive)" : ""}.` : null;
+    const d = nadji(gj, broj, exceptId);
+    if (!d) return null;
+    return `Odjel ${d.gj} / ${d.broj} ${d.arhiviran ? "je u arhivi — prvo ga vrati iz arhive" : "već postoji"}.`;
+  }
+  /** Postojeći odjel koji još nije u ovom planu: umjesto greške se samo doda u plan */
+  function zaDodatiUPlan(gj: string, broj: string): Odjel | null {
+    const d = nadji(gj, broj);
+    return d && vanPlana.includes(d) ? d : null;
+  }
+
+  async function dodajUPlan(ids: readonly string[]): Promise<boolean> {
+    setErr("");
+    setInfo("");
+    setDodajeUPlan(true);
+    try {
+      await Promise.all(ids.map((id) => updateOdjelGodina(id, godina, { uPlanu: true })));
+      setInfo(`U plan za sječu ${sjeca} dodano odjela: ${ids.length}.`);
+      return true;
+    } catch {
+      setErr("Greška pri dodavanju u plan — provjeri listu i pokušaj ponovo.");
+      return false;
+    } finally {
+      setDodajeUPlan(false);
+      await load();
+    }
+  }
+
+  function ukloniIzPlana(o: Odjel) {
+    setConfirmState({
+      msg: `Ukloniti odjel ${o.gj} / ${o.broj} iz plana za sječu ${sjeca}? Unosi i druge godine ostaju, a odjel možeš ponovo dodati.`,
+      okLabel: "Ukloni",
+      okColor: "amber",
+      onOk: async () => {
+        setConfirmState(null);
+        try { await updateOdjelGodina(o.id, godina, { uPlanu: false }); } catch { setErr("Greška pri uklanjanju iz plana."); }
+        load();
+      },
+    });
   }
 
   function validPovrsina(raw: string): number | null {
@@ -207,13 +256,18 @@ export default function OdjeliPage() {
     if (!editId && sumarijaId === null) { setErr(bezSumarije); return; }
     const povrsina = validPovrsina(form.povrsina);
     if (povrsina === null) return;
-    const dup = duplikatPoruka(form.gj, form.broj, editId);
+    setInfo("");
+    const postojeci = editId ? null : zaDodatiUPlan(form.gj, form.broj);
+    const dup = postojeci ? null : duplikatPoruka(form.gj, form.broj, editId);
     if (dup) { setErr(dup); return; }
     setLoading(true);
     try {
       const data = { gj: form.gj.trim(), broj: form.broj.trim(), povrsina };
       if (editId) await updateOdjel(editId, data);
-      else await createOdjel(data);
+      else if (postojeci) {
+        await updateOdjelGodina(postojeci.id, godina, { uPlanu: true });
+        setInfo(`Odjel ${postojeci.gj} / ${postojeci.broj} već postoji, pa je samo dodan u plan (površina ostaje ${fmtFiksno(Number(postojeci.povrsina) || 0, 2)} ha).`);
+      } else await createOdjel(data, godina);
       setForm({ gj: "", broj: "", povrsina: "" });
       setEditId(null);
     } catch {
@@ -239,15 +293,22 @@ export default function OdjeliPage() {
       const k = kljuc(bulkGj, r.broj);
       if (uListi.has(k)) { setErr(`Odjel ${r.broj} je dva puta u listi.`); return; }
       uListi.add(k);
-      const dup = duplikatPoruka(bulkGj, r.broj);
+      const dup = zaDodatiUPlan(bulkGj, r.broj) ? null : duplikatPoruka(bulkGj, r.broj);
       if (dup) { setErr(dup); return; }
     }
     setErr("");
+    setInfo("");
     setLoading(true);
     try {
-      await Promise.all(
-        parsed.map((r) => createOdjel({ gj: bulkGj.trim(), broj: r.broj, povrsina: r.povrsina as number }))
-      );
+      const postojeci = parsed.map((r) => zaDodatiUPlan(bulkGj, r.broj));
+      await Promise.all(parsed.map((r, i) => {
+        const o = postojeci[i];
+        return o
+          ? updateOdjelGodina(o.id, godina, { uPlanu: true })
+          : createOdjel({ gj: bulkGj.trim(), broj: r.broj, povrsina: r.povrsina as number }, godina);
+      }));
+      const vec = postojeci.filter((o) => o !== null);
+      if (vec.length) setInfo(`Već postoje, pa su samo dodani u plan (površina nije mijenjana): ${vec.map((o) => o.broj).join(", ")}.`);
       setBulkGj("");
       setBulkRows([{ broj: "", povrsina: "" }, { broj: "", povrsina: "" }]);
     } catch {
@@ -306,18 +367,17 @@ export default function OdjeliPage() {
     setForm({ gj: "", broj: "", povrsina: "" });
   }
 
-  async function toggleStatus(o: Odjel, field: "doznaceno" | "vlakeProjektovane") {
+  async function toggleStatus(o: OdjelRed, field: "doznaceno" | "vlakeProjektovane") {
     const key = `${o.id}-${field === "doznaceno" ? "doz" : "vlak"}`;
     if (toggling === key) return;
     const newVal = !o[field];
-    // optimistični update
-    setSviOdjeli((prev) => prev.map((x) => x.id === o.id ? { ...x, [field]: newVal } : x));
+    primijeni(o.id, { [field]: newVal });
     setToggling(key);
     try {
-      await updateOdjel(o.id, { [field]: newVal });
+      await updateOdjelGodina(o.id, godina, { [field]: newVal });
     } catch {
-      // rollback
-      setSviOdjeli((prev) => prev.map((x) => x.id === o.id ? { ...x, [field]: !newVal } : x));
+      primijeni(o.id, { [field]: !newVal });
+      setErr("Greška pri snimanju statusa odjela.");
     } finally {
       setToggling(null);
     }
@@ -345,8 +405,11 @@ export default function OdjeliPage() {
 
   return (
     <div>
-      <div className="flex items-center justify-between mb-6">
-        <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100">Odjeli</h1>
+      <div className="flex items-center justify-between gap-3 mb-6">
+        <div>
+          <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100">Odjeli za sječu {sjeca}</h1>
+          <p className="mt-0.5 text-sm text-gray-500 dark:text-gray-400">Doznaka se radi u {godina}. Status i projektant vrijede samo za ovaj plan.</p>
+        </div>
         <button type="button" onClick={() => window.print()}
           className="print:hidden px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 text-sm font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors">
           Štampaj
@@ -356,6 +419,12 @@ export default function OdjeliPage() {
       {err && (
         <div className="mb-4 rounded-lg px-4 py-2.5 text-sm border bg-red-50 dark:bg-red-950 border-red-200 dark:border-red-800 text-red-700 dark:text-red-300">
           {err}
+        </div>
+      )}
+
+      {info && (
+        <div role="status" className="mb-4 rounded-lg px-4 py-2.5 text-sm border bg-green-50 dark:bg-green-950 border-green-200 dark:border-green-800 text-green-800 dark:text-green-200">
+          {info}
         </div>
       )}
 
@@ -588,7 +657,7 @@ export default function OdjeliPage() {
       {/* ── Tabela grupirana po GJ ──────────────────────────────────────── */}
       {odjeli.length === 0 ? (
         <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm px-4 py-8 text-center text-gray-600 dark:text-gray-400 text-sm">
-          Nema odjela. Dodajte prvi odjel.
+          U planu za sječu {sjeca} još nema odjela. Upiši novi gore{vanPlana.length > 0 ? " ili izaberi postojeće ispod" : ""}.
         </div>
       ) : prikazani.length === 0 ? (
         <div className="bg-white dark:bg-gray-900 rounded-xl border border-dashed border-gray-300 dark:border-gray-700 px-4 py-8 text-center text-gray-500 dark:text-gray-400 text-sm">
@@ -597,7 +666,7 @@ export default function OdjeliPage() {
         </div>
       ) : (
         (() => {
-          const gjMap = new Map<string, Odjel[]>();
+          const gjMap = new Map<string, OdjelRed[]>();
           for (const o of prikazani) {
             if (!gjMap.has(o.gj)) gjMap.set(o.gj, []);
             gjMap.get(o.gj)!.push(o);
@@ -632,6 +701,7 @@ export default function OdjeliPage() {
                         {items.length} {items.length === 1 ? "odjel" : "odjela"} · {fmtFiksno(totalHa, 2)} ha
                       </span>
                     </div>
+                    <div className="overflow-x-auto">
                     <table className="w-full text-sm">
                       <thead className="bg-gray-50 dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700">
                         <tr>
@@ -643,7 +713,7 @@ export default function OdjeliPage() {
                           <SortTh label="Zadnji rad" col="zadnji" stanje={sort} onChange={setSort} className="text-right px-3 py-2 text-gray-700 dark:text-gray-300 font-medium text-xs" />
                           <SortTh label="Proj." col="proj" stanje={sort} onChange={setSort} className="text-right px-3 py-2 text-gray-700 dark:text-gray-300 font-medium text-xs hidden sm:table-cell" />
                           <SortTh label="Unosi" col="unosi" stanje={sort} onChange={setSort} className="text-right px-3 py-2 text-gray-700 dark:text-gray-300 font-medium text-xs hidden sm:table-cell" />
-                          <th className="px-3 py-2 w-20 print:hidden"></th>
+                          <th className="px-3 py-2 w-28 print:hidden"></th>
                         </tr>
                       </thead>
                       <tbody>
@@ -726,7 +796,7 @@ export default function OdjeliPage() {
                             </td>
                             <td className="px-3 py-2.5 text-right text-gray-600 dark:text-gray-400 hidden sm:table-cell">{o._count?.inzinjeri ?? 0}</td>
                             <td className="px-3 py-2.5 text-right text-gray-600 dark:text-gray-400 hidden sm:table-cell">{o._count?.unosi ?? 0}</td>
-                            <td className="px-3 py-2.5 text-right w-20 print:hidden">
+                            <td className="px-3 py-2.5 text-right w-28 print:hidden">
                               {editId === o.id ? (
                                 <div className="flex flex-col items-end gap-0.5">
                                   <button onClick={saveInlineEdit} disabled={loading} className="text-green-600 dark:text-green-400 hover:underline text-xs font-semibold">
@@ -741,9 +811,12 @@ export default function OdjeliPage() {
                                   <button onClick={() => startEdit(o)} className="text-blue-600 dark:text-blue-400 hover:underline text-xs">
                                     Uredi
                                   </button>
-                                  <button onClick={() => handleArhiviraj(o)} className="text-amber-600 dark:text-amber-400 hover:underline text-xs">
-                                    Arhiviraj
+                                  <button onClick={() => ukloniIzPlana(o)} className="whitespace-nowrap text-gray-600 dark:text-gray-300 hover:underline text-xs">
+                                    Ukloni iz plana
                                   </button>
+                                  {!o.arhiviran && <button onClick={() => handleArhiviraj(o)} className="text-amber-600 dark:text-amber-400 hover:underline text-xs">
+                                    Arhiviraj
+                                  </button>}
                                 </div>
                               )}
                             </td>
@@ -751,6 +824,7 @@ export default function OdjeliPage() {
                         ))}
                       </tbody>
                     </table>
+                    </div>
                   </div>
                 );
               })}
@@ -759,13 +833,15 @@ export default function OdjeliPage() {
         })()
       )}
 
+      <VanPlana key={godina} odjeli={vanPlana} godina={godina} otvoreno={odjeli.length === 0} snima={dodajeUPlan} onDodaj={dodajUPlan} />
+
       {arhivirani.length > 0 && (
         <div className="mt-6">
           <button
             onClick={() => setShowArhiva((v) => !v)}
             className="text-sm font-medium text-gray-600 dark:text-gray-300 hover:underline"
           >
-            {showArhiva ? "▾" : "▸"} Arhiva ({arhivirani.length})
+            {showArhiva ? "▾" : "▸"} Arhivirani odjeli ({arhivirani.length})
           </button>
           {showArhiva && (
             <div className="mt-2 bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 divide-y divide-gray-100 dark:divide-gray-800">

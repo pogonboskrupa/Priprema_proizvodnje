@@ -19,6 +19,7 @@ export interface Korisnik {
   sumarijaId?: string;
   avatar: string;
   odjeliIds: string[];
+  /** Stara rješenja bez godine (važe za 2026) — čitaj kroz projektantOdjela() */
   odjeliRjesenjaIds?: string[];
   lastLoginAt?: string;
   lastOnlineAt?: string;
@@ -31,12 +32,18 @@ export interface Korisnik {
   updatedAt: string;
 }
 
-/** Plan i realizacija sječe za jednu godinu, m³ */
+/** Odjel u planu jedne godine doznake (siječe se godinu kasnije); čitaj kroz lib/plan-sjece */
 export interface OdjelGodina {
-  plan_cet: number;
-  plan_lis: number;
-  real_cet: number;
-  real_lis: number;
+  /** m³ */
+  plan_cet?: number;
+  plan_lis?: number;
+  real_cet?: number;
+  real_lis?: number;
+  uPlanu?: boolean;
+  doznaceno?: boolean;
+  vlakeProjektovane?: boolean;
+  /** Projektant s rješenjem; null = izričito nije dodijeljen */
+  projektantId?: string | null;
 }
 
 export interface Odjel {
@@ -50,7 +57,9 @@ export interface Odjel {
   plan_lis?: number;
   real_cet?: number;
   real_lis?: number;
+  /** Ključ je godina doznake ("2027") */
   poGodini?: Record<string, OdjelGodina>;
+  /** Staro, bez godine — čitaj kroz odjelZaGodinu() */
   doznaceno?: boolean;
   vlakeProjektovane?: boolean;
   arhiviran?: boolean;

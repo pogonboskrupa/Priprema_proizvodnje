@@ -1,26 +1,76 @@
-import type { Odjel, OdjelGodina } from "@/lib/types";
+import type { Korisnik, Odjel, OdjelGodina } from "@/lib/types";
 import { EVIDENCIJA_OD } from "@/lib/godine";
 
-const PRAZNO: OdjelGodina = { plan_cet: 0, plan_lis: 0, real_cet: 0, real_lis: 0 };
+// Plan se vodi po godini doznake (ključ u bazi); siječe se godinu kasnije.
+export const godinaSjece = (doznaka: number): number => doznaka + 1;
 
-/**
- * Plan i realizacija odjela za godinu. Vrijednosti upisane prije uvođenja godina
- * (ravna polja na odjelu) pripadaju prvoj godini evidencije.
- */
-export function odjelZaGodinu(o: Odjel, year: number): OdjelGodina {
-  const g = o.poGodini?.[String(year)];
-  if (g) return { ...PRAZNO, ...g };
-  if (year === EVIDENCIJA_OD) {
-    return {
-      plan_cet: Number(o.plan_cet) || 0,
-      plan_lis: Number(o.plan_lis) || 0,
-      real_cet: Number(o.real_cet) || 0,
-      real_lis: Number(o.real_lis) || 0,
-    };
-  }
-  return PRAZNO;
+/** "sječa 2028 · doznaka 2027" */
+export const opisPlana = (doznaka: number): string => `sječa ${godinaSjece(doznaka)} · doznaka ${doznaka}`;
+
+export interface StanjeOdjela {
+  plan_cet: number;
+  plan_lis: number;
+  real_cet: number;
+  real_lis: number;
+  doznaceno: boolean;
+  vlakeProjektovane: boolean;
 }
 
-export function imaPodatke(g: OdjelGodina): boolean {
+/**
+ * Plan, realizacija i status odjela za godinu doznake. Polja upisana prije uvođenja godina
+ * (ravno na odjelu) pripadaju prvoj godini evidencije. Provjerava se svako polje zasebno:
+ * upis statusa za 2026 ne smije sakriti stari plan u m³.
+ */
+export function odjelZaGodinu(o: Odjel, year: number): StanjeOdjela {
+  const g: OdjelGodina = o.poGodini?.[String(year)] ?? {};
+  const staro: Partial<Odjel> = year === EVIDENCIJA_OD ? o : {};
+  const broj = (k: "plan_cet" | "plan_lis" | "real_cet" | "real_lis") => Number(g[k] ?? staro[k]) || 0;
+  return {
+    plan_cet: broj("plan_cet"),
+    plan_lis: broj("plan_lis"),
+    real_cet: broj("real_cet"),
+    real_lis: broj("real_lis"),
+    doznaceno: !!(g.doznaceno ?? staro.doznaceno),
+    vlakeProjektovane: !!(g.vlakeProjektovane ?? staro.vlakeProjektovane),
+  };
+}
+
+export function imaPodatke(g: Pick<StanjeOdjela, "plan_cet" | "plan_lis" | "real_cet" | "real_lis">): boolean {
   return g.plan_cet > 0 || g.plan_lis > 0 || g.real_cet > 0 || g.real_lis > 0;
+}
+
+/**
+ * Da li je odjel u planu za godinu doznake. Prije uvođenja članstva svi odjeli su bili u planu 2026,
+ * a u kasnijim godinama samo oni kojima je već upisan plan.
+ */
+export function jeUPlanu(o: Odjel, year: number, tekuca = new Date().getFullYear()): boolean {
+  const izricito = o.poGodini?.[String(year)]?.uPlanu;
+  const saPodacima = imaPodatke(odjelZaGodinu(o, year));
+  // arhiviran odjel ostaje u prošlim godinama, a iz tekuće i naredne nestaje ako nema brojki
+  if (o.arhiviran && year >= tekuca) return saPodacima && izricito !== false;
+  return izricito ?? (saPodacima || (year === EVIDENCIJA_OD && !o.arhiviran));
+}
+
+/** Godina plana na kojoj se odjel sada vodi: tekuća, ili zadnja ranija ako u tekućoj nije u planu */
+export function godinaPlanaOdjela(o: Odjel, do_ = new Date().getFullYear()): number | null {
+  for (let g = do_; g >= EVIDENCIJA_OD; g--) if (jeUPlanu(o, g)) return g;
+  return null;
+}
+
+/** Stara rješenja (bez godine) stoje na korisniku i važe za prvu godinu: odjelId → korisnikId */
+export function staraRjesenja(korisnici: readonly Pick<Korisnik, "id" | "odjeliRjesenjaIds">[]): Map<string, string> {
+  return new Map(korisnici.flatMap((k) => (k.odjeliRjesenjaIds ?? []).map((id) => [id, k.id] as const)));
+}
+
+/** null = izričito bez projektanta; poništava i staro rješenje */
+export function projektantOdjela(o: Odjel, year: number, stara: ReadonlyMap<string, string>): string | null {
+  const g = o.poGodini?.[String(year)]?.projektantId;
+  if (g !== undefined) return g;
+  return year === EVIDENCIJA_OD ? stara.get(o.id) ?? null : null;
+}
+
+/** Kopija odjela s izmjenom samo jedne godine (prikaz prije potvrde servera) */
+export function izmijeniGodinu(o: Odjel, year: number, izmjena: OdjelGodina): Odjel {
+  const k = String(year);
+  return { ...o, poGodini: { ...o.poGodini, [k]: { ...o.poGodini?.[k], ...izmjena } } };
 }

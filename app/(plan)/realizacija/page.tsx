@@ -6,13 +6,12 @@ import { useAuth } from "@/context/AuthContext";
 import { useRouter } from "next/navigation";
 import type { Odjel } from "@/lib/types";
 import { VRSTA } from "@/lib/vrste";
-import { godineEvidencije } from "@/lib/godine";
-import { odjelZaGodinu, imaPodatke } from "@/lib/plan-sjece";
-import type { OdjelGodina } from "@/lib/types";
+import { useGodinaPlana } from "@/context/GodinaPlanaContext";
+import { godinaSjece, jeUPlanu, odjelZaGodinu, type StanjeOdjela } from "@/lib/plan-sjece";
 import { parseDecimal, cmpOdjel, fmtFiksno } from "@/lib/format";
 import { useUnosiRefresh } from "@/hooks/useUnosiRefresh";
 
-type OdjelRed = Odjel & OdjelGodina;
+type OdjelRed = Odjel & StanjeOdjela;
 type RFilt = "sve" | "plan" | "u_toku" | "zavrseno";
 type Tab = "realizacija" | "plan";
 
@@ -60,6 +59,7 @@ export default function RealizacijaPage() {
   const { session, loading } = useAuth();
   const router = useRouter();
   const [tab, setTab] = useState<Tab>("realizacija");
+  const { godina } = useGodinaPlana();
 
   useEffect(() => {
     if (!loading && !session) router.replace("/login/");
@@ -89,9 +89,9 @@ export default function RealizacijaPage() {
       </div>
 
       {tab === "realizacija" ? (
-        <RealizacijaTab />
+        <RealizacijaTab year={godina} />
       ) : (
-        <PlanProjektantTab session={session} />
+        <PlanProjektantTab key={godina} year={godina} session={session} />
       )}
     </div>
   );
@@ -99,9 +99,8 @@ export default function RealizacijaPage() {
 
 // ─── Realizacija tab ────────────────────────────────────────────────────────
 
-function RealizacijaTab() {
+function RealizacijaTab({ year }: { year: number }) {
   const [sviOdjeli, setSviOdjeli] = useState<Odjel[]>([]);
-  const [year, setYear] = useState(() => new Date().getFullYear());
   const [periodi, setperiodi] = useState<Record<string, OdjelPeriodRada>>({});
   const [filt, setFilt] = useState<RFilt>("sve");
   const [err, setErr] = useState("");
@@ -118,9 +117,7 @@ function RealizacijaTab() {
     }).catch(() => setErr("Greška pri učitavanju perioda rada."));
   }, [year]);
 
-  const odjeli: OdjelRed[] = sviOdjeli
-    .map((o) => ({ ...o, ...odjelZaGodinu(o, year) }))
-    .filter((o) => !o.arhiviran || imaPodatke(o));
+  const odjeli: OdjelRed[] = sviOdjeli.filter((o) => jeUPlanu(o, year)).map((o) => ({ ...o, ...odjelZaGodinu(o, year) }));
 
   const filtered = (filt === "sve" ? odjeli : odjeli.filter((o) => getStatus(o) === filt)).sort(cmpOdjel);
 
@@ -138,22 +135,8 @@ function RealizacijaTab() {
     <div className="space-y-6">
       <header className="flex items-end gap-3 flex-wrap">
         <div className="mr-auto">
-          <h2 className="text-2xl font-bold text-gray-900 dark:text-gray-100">Realizacija {year}</h2>
-          <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">{odjeli.length} odjela u {new Set(odjeli.map((o) => o.gj)).size} gospodarskih jedinica</p>
-        </div>
-        <div role="group" aria-label="Godina" className="inline-flex gap-0.5 p-1 rounded-xl bg-gray-100 dark:bg-gray-800">
-          {godineEvidencije().map((y) => (
-            <button
-              key={y}
-              aria-pressed={year === y}
-              onClick={() => setYear(y)}
-              className={`px-3.5 py-1 rounded-lg text-sm font-semibold transition-colors ${
-                year === y ? "bg-green-700 text-white shadow-sm" : "text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-gray-100"
-              }`}
-            >
-              {y}
-            </button>
-          ))}
+          <h2 className="text-2xl font-bold text-gray-900 dark:text-gray-100">Realizacija za sječu {godinaSjece(year)}</h2>
+          <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">Doznaka {year}. · {odjeli.length} odjela u {new Set(odjeli.map((o) => o.gj)).size} gospodarskih jedinica</p>
         </div>
       </header>
 
@@ -297,11 +280,10 @@ function OdjelKartica({ o, period }: { o: OdjelRed; period?: OdjelPeriodRada }) 
 
 // ─── Plan/projektant tab ─────────────────────────────────────────────────────
 
-function PlanProjektantTab({ session }: { session: { role: string; userId: string } }) {
+function PlanProjektantTab({ session, year }: { session: { role: string; userId: string }; year: number }) {
   const isAdmin = session.role === "admin";
   const isWorker = session.role === "worker";
 
-  const [year, setYear] = useState(new Date().getFullYear());
   const [rows, setRows] = useState<PlanProjektantRed[]>([]);
   const [fetching, setFetching] = useState(true);
   const [editId, setEditId] = useState<string | null>(null);
@@ -340,7 +322,6 @@ function PlanProjektantTab({ session }: { session: { role: string; userId: strin
     }
   }
 
-  const years = godineEvidencije({ iSljedeca: true });
   const totalKm = rows.reduce((s, r) => s + r.odradjenoKm, 0);
   const totalPct = totalPlan > 0 ? (totalDone / totalPlan) * 100 : 0;
   const barColor = (pr: number) => (pr >= 100 ? "bg-green-700 dark:bg-green-500" : pr >= 75 ? "bg-emerald-500" : pr >= 50 ? "bg-amber-500" : "bg-orange-400");
@@ -350,21 +331,7 @@ function PlanProjektantTab({ session }: { session: { role: string; userId: strin
       <header className="flex items-end gap-3 flex-wrap">
         <div className="mr-auto">
           <h2 className="text-2xl font-bold text-gray-900 dark:text-gray-100">Plan po projektantima</h2>
-          <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">Godišnji cilj u hektarima doznake i ostvareno</p>
-        </div>
-        <div role="group" aria-label="Godina" className="inline-flex gap-0.5 p-1 rounded-xl bg-gray-100 dark:bg-gray-800">
-          {years.map((y) => (
-            <button
-              key={y}
-              aria-pressed={year === y}
-              onClick={() => { setYear(y); setFetching(true); setErr(""); }}
-              className={`px-3.5 py-1 rounded-lg text-sm font-semibold transition-colors ${
-                year === y ? "bg-green-700 text-white shadow-sm" : "text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-gray-100"
-              }`}
-            >
-              {y}
-            </button>
-          ))}
+          <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">Cilj u hektarima doznake u {year}. (sječa {godinaSjece(year)}) i ostvareno</p>
         </div>
       </header>
 

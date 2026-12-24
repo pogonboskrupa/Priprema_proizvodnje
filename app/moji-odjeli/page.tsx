@@ -2,12 +2,10 @@
 import { useEffect, useState } from "react";
 import { useAuth } from "@/context/AuthContext";
 import { useRouter } from "next/navigation";
-import { getMojiOdjeliData, getUcinakPoOdjelima, getKorisnik, getKorisnici, updateKorisnik, preuzmiRjesenje, otpustiRjesenje } from "@/lib/db";
+import { getMojiOdjeliData, getUcinakPoOdjelima, getKorisnik, getKorisnici, updateKorisnik, postaviProjektanta } from "@/lib/db";
 import type { Korisnik, Odjel } from "@/lib/types";
-import { odjelZaGodinu } from "@/lib/plan-sjece";
+import { godinaPlanaOdjela, godinaSjece, izmijeniGodinu, odjelZaGodinu, projektantOdjela, staraRjesenja } from "@/lib/plan-sjece";
 import { fmtDateShort, fmtFiksno } from "@/lib/format";
-
-const tekucaGodina = new Date().getFullYear();
 
 const ELABORAT_URL = "https://pogonboskrupa.github.io/Pregled_po_odsjecima/";
 
@@ -67,17 +65,17 @@ export default function MojiOdjeliPage() {
 
   function toast(m: string) { setMsg(m); setTimeout(() => setMsg(""), 3000); }
 
-  // odjelId → korisnikId koji ima rješenje; moj red uzima iz `me` jer je korisnici lista stara nakon izmjene
-  const rjesenjeOwner: Record<string, string> = {};
-  for (const k of korisnici) {
-    const ids = me && k.id === me.id ? me.odjeliRjesenjaIds : k.odjeliRjesenjaIds;
-    for (const odjelId of ids ?? []) rjesenjeOwner[odjelId] = k.id;
-  }
+  // rješenje se vodi po godini plana na kojem se odjel sada radi
+  const stara = staraRjesenja(korisnici);
+  const planOdjela = (id: string) => {
+    const o = allOdjeli.find((x) => x.id === id);
+    const godina = o ? godinaPlanaOdjela(o) : null;
+    return { godina, vlasnik: o && godina !== null ? projektantOdjela(o, godina, stara) : null };
+  };
 
   async function saveMe(patch: Partial<Pick<Korisnik, "odjeliIds">>, okMsg: string) {
     if (!me || !session) return;
     const previousIds = me.odjeliIds;
-    // funkcionalni update: removeOdjel prije ovoga mijenja rješenja u istom toku
     setMe((m) => m && { ...m, ...patch });
     setSaving(true);
     try {
@@ -101,7 +99,7 @@ export default function MojiOdjeliPage() {
 
   async function removeOdjel(odjelId: string) {
     if (!me || !session) return;
-    if ((me.odjeliRjesenjaIds ?? []).includes(odjelId)) {
+    if (planOdjela(odjelId).vlasnik === me.id) {
       const released = await toggleRjesenje(odjelId, true);
       if (!released) return;
     }
@@ -110,26 +108,22 @@ export default function MojiOdjeliPage() {
 
   // Vraća true ako je promjena uspjela
   async function toggleRjesenje(odjelId: string, release: boolean): Promise<boolean> {
-    if (!me || !session) return false;
+    const { godina } = planOdjela(odjelId);
+    if (!me || !session || godina === null) return false;
     setSaving(true);
     try {
-      if (release) {
-        await otpustiRjesenje(session.userId, odjelId);
-      } else {
-        const res = await preuzmiRjesenje(session.userId, odjelId);
-        if (!res.ok) {
-          const fresh = await getKorisnici().catch(() => korisnici);
-          setKorisnici(fresh);
-          const owner = fresh.find((k) => k.id === res.ownerId);
-          toast(`Greška: rješenje za ovaj odjel već ima ${owner?.fullName || owner?.ime || "drugi projektant"}.`);
-          return false;
-        }
+      const upisi = (projektantId: string | null) =>
+        setAllOdjeli((prev) => prev.map((o) => (o.id === odjelId ? izmijeniGodinu(o, godina, { projektantId }) : o)));
+      const res = await postaviProjektanta(odjelId, godina, release ? null : session.userId, session.userId);
+      if (!res.ok) {
+        const fresh = await getKorisnici().catch(() => korisnici);
+        setKorisnici(fresh);
+        upisi(res.ownerId);
+        const owner = fresh.find((k) => k.id === res.ownerId);
+        toast(`Greška: rješenje za ovaj odjel već ima ${owner?.fullName || owner?.ime || "drugi projektant"}.`);
+        return false;
       }
-      setMe((m) => {
-        if (!m) return m;
-        const rjesenja = (m.odjeliRjesenjaIds ?? []).filter((id) => id !== odjelId);
-        return { ...m, odjeliRjesenjaIds: release ? rjesenja : [...rjesenja, odjelId] };
-      });
+      upisi(release ? null : session.userId);
       toast(release ? "Rješenje uklonjeno ✓" : "Rješenje preuzeto ✓");
       return true;
     } catch {
@@ -142,9 +136,9 @@ export default function MojiOdjeliPage() {
 
   async function claimRjesenje(odjelId: string) {
     if (!me) return;
-    const existingOwner = rjesenjeOwner[odjelId];
-    if (existingOwner && existingOwner !== me.id) return;
-    await toggleRjesenje(odjelId, (me.odjeliRjesenjaIds ?? []).includes(odjelId));
+    const { vlasnik } = planOdjela(odjelId);
+    if (vlasnik && vlasnik !== me.id) return;
+    await toggleRjesenje(odjelId, vlasnik === me.id);
   }
 
   if (loading || !session || !dataLoaded) {
@@ -156,7 +150,6 @@ export default function MojiOdjeliPage() {
   }
 
   const myOdjeliIds = me?.odjeliIds ?? [];
-  const myRjesenjaIds = me?.odjeliRjesenjaIds ?? [];
   // zadnje rađeni odjeli prvi; allOdjeli je već po GJ/broju pa stabilni sort čuva taj redoslijed za ostale
   const myOdjeli = allOdjeli
     .filter((o) => myOdjeliIds.includes(o.id))
@@ -217,12 +210,12 @@ export default function MojiOdjeliPage() {
       ) : (
         <div className="space-y-4">
           {myOdjeli.map((odjel) => {
-            const hasRjesenje = myRjesenjaIds.includes(odjel.id);
-            const owner = rjesenjeOwner[odjel.id];
+            const { godina: planGodina, vlasnik: owner } = planOdjela(odjel.id);
+            const hasRjesenje = !!owner && owner === me?.id;
             const takenByOther = owner && owner !== me?.id;
             const ownerKorisnik = takenByOther ? korisnici.find((k) => k.id === owner) : null;
             const stats = statsPerOdjel[odjel.id] ?? { ha: 0, stabala: 0, km: 0 };
-            const { plan_cet: planCet, plan_lis: planLis } = odjelZaGodinu(odjel, tekucaGodina);
+            const { plan_cet: planCet, plan_lis: planLis } = odjelZaGodinu(odjel, planGodina ?? new Date().getFullYear());
             const povrsina = Number(odjel.povrsina) || 0;
             const postotak = povrsina > 0 ? Math.min(100, Math.round((stats.ha / povrsina) * 100)) : 0;
 
@@ -251,6 +244,9 @@ export default function MojiOdjeliPage() {
                           {povrsina} ha
                         </span>
                       )}
+                      <span className="ml-2 text-xs text-gray-500 dark:text-gray-400">
+                        {planGodina !== null ? `sječa ${godinaSjece(planGodina)}` : "nije u planu"}
+                      </span>
                       {stats.zadnjiRad && (
                         <span className="ml-2 text-xs text-green-700 dark:text-green-400">
                           zadnji rad {fmtDateShort(stats.zadnjiRad)}
@@ -273,10 +269,12 @@ export default function MojiOdjeliPage() {
                     {/* Claim rješenje button */}
                     <button
                       onClick={() => claimRjesenje(odjel.id)}
-                      disabled={saving || (!!takenByOther)}
+                      disabled={saving || !!takenByOther || planGodina === null}
                       title={
                         takenByOther
                           ? "Drugi projektant ima rješenje za ovaj odjel"
+                          : planGodina === null
+                          ? "Odjel nije u planu"
                           : hasRjesenje
                           ? "Ukloni rješenje"
                           : "Preuzmi rješenje"
@@ -354,12 +352,12 @@ export default function MojiOdjeliPage() {
                     <div className="mt-3 flex gap-4">
                       {planCet > 0 && (
                         <div className="text-xs text-gray-500 dark:text-gray-400">
-                          Plan četinara {tekucaGodina}: <span className="font-semibold text-gray-700 dark:text-gray-200">{planCet.toLocaleString("de-DE")} m³</span>
+                          Plan četinara: <span className="font-semibold text-gray-700 dark:text-gray-200">{planCet.toLocaleString("de-DE")} m³</span>
                         </div>
                       )}
                       {planLis > 0 && (
                         <div className="text-xs text-gray-500 dark:text-gray-400">
-                          Plan lišćara {tekucaGodina}: <span className="font-semibold text-gray-700 dark:text-gray-200">{planLis.toLocaleString("de-DE")} m³</span>
+                          Plan lišćara: <span className="font-semibold text-gray-700 dark:text-gray-200">{planLis.toLocaleString("de-DE")} m³</span>
                         </div>
                       )}
                     </div>

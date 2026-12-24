@@ -6,8 +6,9 @@ import { SortTh, sortiraj, type SortStanje } from "@/components/SortTh";
 import { useRouter } from "next/navigation";
 import type { Odjel } from "@/lib/types";
 import { parseDecimal, fmtFiksno } from "@/lib/format";
-import { godineEvidencije } from "@/lib/godine";
-import { odjelZaGodinu, imaPodatke } from "@/lib/plan-sjece";
+import Link from "next/link";
+import { useGodinaPlana } from "@/context/GodinaPlanaContext";
+import { godinaSjece, jeUPlanu, odjelZaGodinu } from "@/lib/plan-sjece";
 
 // Forest palette — one accent per GJ group (cycling)
 const GJ_PALETTE = [
@@ -122,8 +123,11 @@ export default function PlanPage() {
   const { session, loading } = useAuth();
   const router = useRouter();
   const [sviOdjeli, setSviOdjeli] = useState<Odjel[]>([]);
-  const [year, setYear] = useState(() => new Date().getFullYear());
-  const [editId, setEditId] = useState<string | null>(null);
+  const { godina: year } = useGodinaPlana();
+  // izmjena važi samo za godinu u kojoj je otvorena
+  const [edit, setEdit] = useState<{ id: string; godina: number } | null>(null);
+  const editId = edit?.godina === year ? edit.id : null;
+  const setEditId = (id: string | null) => setEdit(id ? { id, godina: year } : null);
   const [form, setForm] = useState<FormFields>({ povrsina: "", plan_cet: "", plan_lis: "", real_cet: "", real_lis: "" });
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState("");
@@ -162,12 +166,12 @@ export default function PlanPage() {
     setSaving(true);
     setErr("");
     try {
-      await updateOdjelGodina(editId, year, values.povrsina ?? 0, {
+      await updateOdjelGodina(editId, year, {
         plan_cet: values.plan_cet ?? 0,
         plan_lis: values.plan_lis ?? 0,
         real_cet: values.real_cet ?? 0,
         real_lis: values.real_lis ?? 0,
-      });
+      }, values.povrsina ?? 0);
       setEditId(null);
       loadOdjeli();
     } catch {
@@ -177,10 +181,7 @@ export default function PlanPage() {
     }
   }
 
-  // vrijednosti odabrane godine; arhivirani odjel ostaje vidljiv u godinama u kojima ima plan
-  const odjeli = sviOdjeli
-    .map((o) => ({ ...o, ...odjelZaGodinu(o, year) }))
-    .filter((o) => !o.arhiviran || imaPodatke(o));
+  const odjeli = sviOdjeli.filter((o) => jeUPlanu(o, year)).map((o) => ({ ...o, ...odjelZaGodinu(o, year) }));
 
   const zUkupno = zbir(odjeli);
   const totPlan = zUkupno.planCet + zUkupno.planLis;
@@ -262,9 +263,6 @@ export default function PlanPage() {
         .chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; border-radius: 20px; font-size: 10.5px; font-weight: 700; letter-spacing: .03em; white-space: nowrap; }
         .plan-wrap .kartica { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 18px 20px; }
         .plan-wrap .kartica-naslov { display: flex; align-items: center; gap: 8px; font-size: 11px; font-weight: 700; color: var(--muted); letter-spacing: .06em; text-transform: uppercase; }
-        .plan-wrap .godina { padding: 5px 13px; border-radius: 7px; font-size: 13px; font-weight: 600; cursor: pointer; border: none; background: transparent; color: var(--muted); transition: background .15s, color .15s; }
-        .plan-wrap .godina:hover { color: var(--text); }
-        .plan-wrap .godina[aria-pressed="true"] { background: #2d6a4f; color: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.18); }
       `}</style>
 
       <div className="plan-wrap" style={{ color: "var(--text)" }}>
@@ -273,18 +271,11 @@ export default function PlanPage() {
         <div style={{ marginBottom: 22, display: "flex", alignItems: "flex-end", gap: 16, flexWrap: "wrap" }}>
           <div>
             <div className="baskerville" style={{ fontSize: 28, fontWeight: 700, color: "var(--text)", lineHeight: 1.15, textWrap: "balance" }}>
-              Plan doznake {year}
+              Plan doznake za sječu {godinaSjece(year)}
             </div>
             <div style={{ fontSize: 13, color: "var(--muted)", marginTop: 4 }}>
-              {groups.length} {groups.length === 1 ? "gospodarska jedinica" : "gospodarskih jedinica"} · {odjeli.length} odjela · {fmtFiksno(zUkupno.ha, 2)} ha
+              Doznaka se radi u {year}. · {groups.length} {groups.length === 1 ? "gospodarska jedinica" : "gospodarskih jedinica"} · {odjeli.length} odjela · {fmtFiksno(zUkupno.ha, 2)} ha
             </div>
-          </div>
-          <div role="group" aria-label="Godina" style={{ marginLeft: "auto", display: "inline-flex", gap: 2, padding: 3, borderRadius: 10, background: "var(--th-bg)" }}>
-            {godineEvidencije({ iSljedeca: true }).map((y) => (
-              <button key={y} className="godina" aria-pressed={y === year} onClick={() => { setYear(y); setEditId(null); }}>
-                {y}
-              </button>
-            ))}
           </div>
         </div>
 
@@ -337,7 +328,9 @@ export default function PlanPage() {
               </thead>
               <tbody>
                 {groups.length === 0 && (
-                  <tr><td colSpan={8} style={{ textAlign: "center", padding: "44px 0", color: "var(--muted)" }}>Nema odjela za {year}. godinu.</td></tr>
+                  <tr><td colSpan={8} style={{ textAlign: "center", padding: "44px 0", color: "var(--muted)" }}>
+                    U planu za sječu {godinaSjece(year)} još nema odjela. <Link href="/odjeli" style={{ color: "var(--cet)", fontWeight: 700, textDecoration: "underline" }}>Dodaj ih u podtabu Odjeli</Link>
+                  </td></tr>
                 )}
                 {groups.map(({ gj, odjeli: gjOdjeli, color }) => {
                   const zg = zbir(gjOdjeli);

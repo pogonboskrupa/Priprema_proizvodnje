@@ -17,13 +17,14 @@ import {
   authReady,
   runTransaction,
   arrayUnion,
-  arrayRemove,
   setDocById,
   deleteField,
   onSnapshot,
 } from './firebase';
 import type { Odjel, OdjelGodina, Inzinjer, UnosRada, UnosRadaForm, Korisnik, PomocniRadnik, VrstaPomocnog, VrstaRada } from './types';
 import { localDateStr, cmpOdjel } from './format';
+import { EVIDENCIJA_OD } from './godine';
+import { projektantOdjela, staraRjesenja } from './plan-sjece';
 import { ODSUSTVA } from './vrste';
 import { agregirajPoSumarijama, type RedSumarije, type UnosZaZbir } from './po-sumarijama';
 import { saZadanim, zadanePostavke, ZADANE_POSTAVKE, type IzvjestajPostavke } from './izvjestaj-postavke';
@@ -99,71 +100,48 @@ export async function updateKorisnik(id: string, data: Partial<Omit<Korisnik, 'i
 
 export async function arhivirajKorisnika(k: Korisnik, arhiviran: boolean): Promise<void> {
   if (arhiviran) {
-    // oslobodi rješenja da ih drugi projektant može preuzeti
-    for (const odjelId of k.odjeliRjesenjaIds ?? []) await otpustiRjesenje(k.id, odjelId);
+    // oslobodi odjele u tekućim i budućim planovima; prošle godine pamte ko je radio
+    const tekuca = new Date().getFullYear();
+    const odjeli = (await getAllFresh('odjeli')) as unknown as Odjel[];
+    const stara = staraRjesenja([k]);
+    for (const o of odjeli) {
+      const godine = [...new Set([...Object.keys(o.poGodini ?? {}).map(Number), EVIDENCIJA_OD])];
+      for (const g of godine) {
+        if (g >= tekuca && projektantOdjela(o, g, stara) === k.id) await postaviProjektanta(o.id, g, null, k.id);
+      }
+    }
   }
   await update('users', k.id, { arhiviran });
 }
 
-// ── Rješenja (jedan projektant po odjelu) ─────────────────────────────────────
-// Lock dokument rjesenja/{odjelId} se upisuje u transakciji, pa dva istovremena
-// preuzimanja ne mogu oba proći. Stariji vlasnici postoje samo u users.odjeliRjesenjaIds.
+// ── Rješenja (jedan projektant po odjelu i godini) ────────────────────────────
 
 export type RjesenjeResult = { ok: true } | { ok: false; ownerId: string };
 
-export async function preuzmiRjesenje(korisnikId: string, odjelId: string): Promise<RjesenjeResult> {
+/**
+ * Projektant s rješenjem za odjel u planu jedne godine (null = ukloni). Transakcija nad odjelom:
+ * dva istovremena preuzimanja ne mogu oba proći.
+ * samoZa: mijenja samo ako je odjel slobodan ili ga već ima taj korisnik; bez njega (admin) uvijek.
+ */
+export async function postaviProjektanta(
+  odjelId: string, godina: number, korisnikId: string | null, samoZa?: string,
+): Promise<RjesenjeResult> {
   await authReady();
-  const users = await getAllFresh('users');
-  const legacyOwner = users.find(
-    (u) => u.id !== korisnikId && ((u.odjeliRjesenjaIds as string[] | undefined) ?? []).includes(odjelId)
-  );
-  const lockRef = doc(db, 'rjesenja', odjelId);
+  const stara = godina === EVIDENCIJA_OD
+    ? staraRjesenja((await getAllFresh('users')) as unknown as Korisnik[])
+    : new Map<string, string>();
+  const ref = doc(db, 'odjeli', odjelId);
 
   return runTransaction(db, async (tx): Promise<RjesenjeResult> => {
-    const lock = await tx.get(lockRef);
-    const owner = lock.exists() ? (lock.data().korisnikId as string) : (legacyOwner?.id as string | undefined);
-    if (owner && owner !== korisnikId) return { ok: false, ownerId: owner };
-    tx.set(lockRef, { korisnikId, odjelId, createdAt: Timestamp.now() });
-    tx.update(doc(db, 'users', korisnikId), { odjeliRjesenjaIds: arrayUnion(odjelId), updatedAt: Timestamp.now() });
+    const snap = await tx.get(ref);
+    if (!snap.exists()) throw new Error('Odjel ne postoji');
+    const vlasnik = projektantOdjela({ ...snap.data(), id: odjelId } as Odjel, godina, stara);
+    if (samoZa && vlasnik && vlasnik !== samoZa) return { ok: false, ownerId: vlasnik };
+    const updatedAt = Timestamp.now();
+    tx.update(ref, { [`poGodini.${godina}.projektantId`]: korisnikId, updatedAt });
+    // novi vlasnik dobija odjel i u svoju listu "Moji odjeli"
+    if (korisnikId) tx.update(doc(db, 'users', korisnikId), { odjeliIds: arrayUnion(odjelId), updatedAt });
     return { ok: true };
-  });
-}
-
-export async function otpustiRjesenje(korisnikId: string, odjelId: string): Promise<void> {
-  await authReady();
-  const lockRef = doc(db, 'rjesenja', odjelId);
-  await runTransaction(db, async (tx) => {
-    const lock = await tx.get(lockRef);
-    if (lock.exists() && lock.data().korisnikId === korisnikId) tx.delete(lockRef);
-    tx.update(doc(db, 'users', korisnikId), { odjeliRjesenjaIds: arrayRemove(odjelId), updatedAt: Timestamp.now() });
-  });
-}
-
-/**
- * Admin: rješenje za odjel daje projektantu (ili ga uklanja, null) i skida ga s
- * dosadašnjeg vlasnika. Novi vlasnik dobija odjel i u svoju listu "Moji odjeli".
- */
-export async function dodijeliRjesenje(odjelId: string, korisnikId: string | null): Promise<void> {
-  await authReady();
-  const users = await getAllFresh('users');
-  const legacyVlasnici = users
-    .filter((u) => u.id !== korisnikId && ((u.odjeliRjesenjaIds as string[] | undefined) ?? []).includes(odjelId))
-    .map((u) => u.id as string);
-  const lockRef = doc(db, 'rjesenja', odjelId);
-
-  await runTransaction(db, async (tx) => {
-    const lock = await tx.get(lockRef);
-    const lockVlasnik = lock.exists() ? (lock.data().korisnikId as string) : null;
-    const skini = new Set(legacyVlasnici);
-    if (lockVlasnik && lockVlasnik !== korisnikId) skini.add(lockVlasnik);
-    const sada = Timestamp.now();
-    for (const id of skini) tx.update(doc(db, 'users', id), { odjeliRjesenjaIds: arrayRemove(odjelId), updatedAt: sada });
-    if (korisnikId) {
-      tx.set(lockRef, { korisnikId, odjelId, createdAt: sada });
-      tx.update(doc(db, 'users', korisnikId), { odjeliRjesenjaIds: arrayUnion(odjelId), odjeliIds: arrayUnion(odjelId), updatedAt: sada });
-    } else if (lock.exists()) {
-      tx.delete(lockRef);
-    }
   });
 }
 
@@ -228,27 +206,29 @@ export async function getOdjeli(opts: { ukljuciArhivirane?: boolean; saBrojem?: 
     .sort(cmpOdjel);
 }
 
-export async function createOdjel(data: {
-  gj: string;
-  broj: string;
-  povrsina: number;
-}): Promise<Odjel> {
+/** Novi odjel ulazi u plan zadane godine doznake */
+export async function createOdjel(data: { gj: string; broj: string; povrsina: number }, godina: number): Promise<Odjel> {
   const sumarijaId = aktivniOpseg();
-  const raw = await create('odjeli', { ...data, ...(sumarijaId && { sumarijaId }) } as Record<string, unknown>);
+  // bez izričitog "nije u planu" odjel dodan za kasniju godinu pojavio bi se i u 2026
+  const poGodini: Record<string, OdjelGodina> = { [EVIDENCIJA_OD]: { uPlanu: false }, [godina]: { uPlanu: true } };
+  const raw = await create('odjeli', { ...data, poGodini, ...(sumarijaId && { sumarijaId }) } as Record<string, unknown>);
   return raw as unknown as Odjel;
 }
 
 export async function updateOdjel(
   id: string,
-  data: { gj?: string; broj?: string; povrsina?: number; doznaceno?: boolean; vlakeProjektovane?: boolean }
+  data: { gj?: string; broj?: string; povrsina?: number }
 ): Promise<Odjel> {
   const raw = await update('odjeli', id, data as Record<string, unknown>);
   return raw as unknown as Odjel;
 }
 
-export async function updateOdjelGodina(id: string, year: number, povrsina: number, g: OdjelGodina): Promise<void> {
-  // dotted path mijenja samo tu godinu; prošle godine ostaju kao arhiva
-  await update('odjeli', id, { povrsina, [`poGodini.${year}`]: g });
+/** Mijenja samo navedena polja te godine; ostala polja i ostale godine ostaju */
+export async function updateOdjelGodina(
+  id: string, year: number, g: Omit<OdjelGodina, 'projektantId'>, povrsina?: number,
+): Promise<void> {
+  const polja = Object.fromEntries(Object.entries(g).map(([k, v]) => [`poGodini.${year}.${k}`, v]));
+  await update('odjeli', id, { ...polja, ...(povrsina !== undefined && { povrsina }) });
 }
 
 export async function arhivirajOdjel(id: string, arhiviran: boolean): Promise<void> {

@@ -1,5 +1,6 @@
 import type { PlanProjektantRed } from "@/lib/db";
 import { fmtBroj } from "@/lib/sihtarica";
+import { opisPlana } from "@/lib/plan-sjece";
 import { SectionTitle, DetaljnoLink, ProgressBar, postotak } from "@/components/pregled/zajednicko";
 
 export function PlanTima({ redovi, godina }: { redovi: PlanProjektantRed[]; godina: number }) {
@@ -11,7 +12,7 @@ export function PlanTima({ redovi, godina }: { redovi: PlanProjektantRed[]; godi
 
   return (
     <section aria-labelledby="plan-naslov">
-      <SectionTitle id="plan-naslov" title="Plan doznake" meta={String(godina)}
+      <SectionTitle id="plan-naslov" title="Plan doznake" meta={opisPlana(godina)}
         action={<DetaljnoLink href="/realizacija">Realizacija</DetaljnoLink>} />
       <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 divide-y divide-gray-100 dark:divide-gray-800 shadow-sm">
         <div className="p-4 space-y-2">

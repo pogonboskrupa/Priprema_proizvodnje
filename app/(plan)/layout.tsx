@@ -4,6 +4,8 @@ import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { Icon, type IconName } from "@/components/Icon";
 import { isActive } from "@/lib/nav";
+import { GodinaPlanaProvider } from "@/context/GodinaPlanaContext";
+import { IzborGodine } from "@/components/plan/IzborGodine";
 
 // Odjeli su zadani podtab; URL-ovi stranica su ostali isti, pa postojeće veze i oznake rade
 const PODTABOVI: readonly { href: string; label: string; icon: IconName }[] = [
@@ -15,8 +17,9 @@ const PODTABOVI: readonly { href: string; label: string; icon: IconName }[] = [
 export default function PlanDoznakeLayout({ children }: { children: ReactNode }) {
   const path = usePathname();
   return (
-    <div>
-      <nav aria-label="Plan doznake" className="print:hidden mb-6 flex overflow-x-auto">
+    <GodinaPlanaProvider>
+      <div className="print:hidden mb-6 flex flex-wrap items-center justify-between gap-3">
+      <nav aria-label="Plan doznake" className="flex max-w-full overflow-x-auto">
         <div className="inline-flex gap-1 p-1 rounded-lg bg-gray-100 dark:bg-gray-800">
           {PODTABOVI.map((t) => {
             const aktivan = isActive(path, t.href);
@@ -33,7 +36,9 @@ export default function PlanDoznakeLayout({ children }: { children: ReactNode })
           })}
         </div>
       </nav>
+      <IzborGodine />
+      </div>
       {children}
-    </div>
+    </GodinaPlanaProvider>
   );
 }

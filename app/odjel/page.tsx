@@ -3,6 +3,7 @@ import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
+import { godinaPlanaOdjela, godinaSjece, odjelZaGodinu } from "@/lib/plan-sjece";
 import { getOdjelPregled, type OdjelPregledData } from "@/lib/db";
 import { statistikaOdjela, godineRada, podijeli, type Faza, type OdjelStatistika } from "@/lib/odjel-pregled";
 import { fmtBroj, ucinakLabel, unioDrugi, DANI_KRATKO } from "@/lib/sihtarica";
@@ -76,6 +77,9 @@ function OdjelPregled() {
   if (!data) return <div className="py-16 text-center text-sm text-gray-400">Učitavam odjel…</div>;
 
   const o = data.odjel;
+  // rad u januaru može još pripadati prošlogodišnjem planu, pa se status čita iz plana na kojem se odjel vodi
+  const planGodina = o ? godinaPlanaOdjela(o, godina === "sve" ? tekuca : godina) : null;
+  const plan = o && planGodina !== null ? odjelZaGodinu(o, planGodina) : null;
   const naziv = o ? `${o.gj} / ${o.broj}` : "Nepoznat odjel";
   const dnevnik = [...unosi].reverse();
   function ucinakVrijednost(u: (typeof dnevnik)[number]): number {
@@ -120,8 +124,9 @@ function OdjelPregled() {
           <h1 className="text-2xl font-bold text-gray-800 dark:text-gray-100">{naziv}</h1>
           <div className="mt-1.5 flex flex-wrap items-center gap-2 text-sm text-gray-500 dark:text-gray-400">
             <span>Površina <b className="font-semibold text-gray-700 dark:text-gray-200 tabular-nums">{povrsina ? `${fmtBroj(povrsina)} ha` : "nije upisana"}</b></span>
-            <StatusPill gotovo={!!o?.doznaceno} faza={st.doznaka.faza} gotovoTekst="Doznaka završena" uTokuTekst="Doznaka u toku" nijeTekst="Doznaka nije počela" />
-            <StatusPill gotovo={!!o?.vlakeProjektovane} faza={st.vlaka.faza} gotovoTekst="Vlake projektovane" uTokuTekst="Vlake u toku" nijeTekst="Vlake nisu počele" />
+            {planGodina !== null && <span>U planu za sječu <b className="font-semibold text-gray-700 dark:text-gray-200">{godinaSjece(planGodina)}</b></span>}
+            <StatusPill gotovo={!!plan?.doznaceno} faza={st.doznaka.faza} gotovoTekst="Doznaka završena" uTokuTekst="Doznaka u toku" nijeTekst="Doznaka nije počela" />
+            <StatusPill gotovo={!!plan?.vlakeProjektovane} faza={st.vlaka.faza} gotovoTekst="Vlake projektovane" uTokuTekst="Vlake u toku" nijeTekst="Vlake nisu počele" />
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-1.5 print:hidden">
@@ -147,7 +152,7 @@ function OdjelPregled() {
               boja={VRSTA.DOZNAKA}
               faza={st.doznaka.faza}
               radnihDana={st.doznaka.dana}
-              zavrseno={!!o?.doznaceno}
+              zavrseno={!!plan?.doznaceno}
               brojke={[
                 { label: "Stabala", value: fmtBroj(st.doznaka.stabala, 0), unit: "st." },
                 { label: "Površina", value: fmtBroj(st.doznaka.ha), unit: "ha" },
@@ -167,7 +172,7 @@ function OdjelPregled() {
               boja={VRSTA.VLAKA}
               faza={st.vlaka.faza}
               radnihDana={st.vlaka.dana}
-              zavrseno={!!o?.vlakeProjektovane}
+              zavrseno={!!plan?.vlakeProjektovane}
               brojke={[{ label: "Dužina", value: fmtBroj(st.vlaka.km), unit: "km" }]}
               prosjeci={[{ label: "km po radnom danu", value: fmtBroj(st.vlaka.kmPoDanu) }]}
             />

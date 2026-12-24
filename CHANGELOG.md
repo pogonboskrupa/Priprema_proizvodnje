@@ -13,6 +13,17 @@ Gdje promijeniti verziju: `lib/version.ts`, konstanta `VERSION`.
 
 ---
 
+## [1.9.8] — 2026-12-24
+
+### Arhiva godina, faza 1 (plan po godini sječe)
+- Izbor godine je zajednički za Odjele, Plan doznake i Realizaciju: "Sječa 2028 · doznaka 2027"; starije godine su u listi
+- Svaka godina ima **svoje odjele, projektanta i status** doznake i vlaka; nova godina kreće prazna, a prošla ostaje kakva je bila
+- "Nisu u planu": više postojećih odjela dodaje se u plan odjednom; odjel se može i ukloniti iz plana jedne godine
+- Upis odjela koji već postoji samo ga dodaje u plan, bez greške i bez promjene površine
+- Moji odjeli i Pregled odjela prikazuju za koju sječu je odjel u planu; rješenje se vodi po godini
+- Arhiviranje korisnika oslobađa odjele samo u tekućim i budućim planovima
+- Dosadašnji podaci važe kao doznaka 2026 (sječa 2027); ništa se ne prebacuje
+
 ## [1.9.7] — 2026-12-24
 
 ### Pomoćni radnici

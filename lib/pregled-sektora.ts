@@ -2,6 +2,7 @@ import type { Korisnik } from "@/lib/types";
 import type { RedSumarije } from "@/lib/po-sumarijama";
 import { jeRadniDan } from "@/lib/praznici";
 import { localDateStr } from "@/lib/format";
+import { godinaSjece } from "@/lib/plan-sjece";
 import { kratkiNaziv } from "@/lib/sumarija";
 import { zakljucanoLabel, type ZakljucanoDo } from "@/lib/zakljucavanje";
 
@@ -86,7 +87,7 @@ export function stavkePaznje(u: UlazPaznje): StavkaPaznje[] {
   });
   if (bezPlana.length) {
     ostale.push({
-      kljuc: "plan", naslov: `Plan doznake ${u.danas.slice(0, 4)}`,
+      kljuc: "plan", naslov: `Plan doznake za sječu ${godinaSjece(Number(u.danas.slice(0, 4)))}`,
       opis: `plan po projektantima nije unesen${sve ? ` · ${nazivi(bezPlana)}` : ""}`, hitno: false, href: "/realizacija",
     });
   }
