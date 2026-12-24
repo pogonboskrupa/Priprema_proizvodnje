@@ -8,7 +8,8 @@ import { useRouter } from "next/navigation";
 import type { Odjel, UnosRada, VrstaRada, Korisnik } from "@/lib/types";
 import { ConfirmModal } from "@/components/ConfirmModal";
 import { fmtDateLong, localDateStr, fmtFiksno } from "@/lib/format";
-import { recentOdjelIdsByInzinjer, splitOdjeliByRecent } from "@/lib/recent";
+import { grupeOdjela, jediniOdjel, recentOdjelIdsByInzinjer } from "@/lib/recent";
+import { OdjelNapomena, OdjelOpcije } from "@/components/OdjelOpcije";
 import { EVIDENCIJA_OD_DATUM } from "@/lib/godine";
 import { isOffline } from "@/lib/firebase";
 import { zabranaUpisa, zabranaIzmjene, krajTekucegMjeseca } from "@/lib/sihtarica";
@@ -64,9 +65,10 @@ function displayKorisnik(k: Korisnik) {
 // ── RosterNewRow ──────────────────────────────────────────────────────────────
 
 function RosterNewRow({
-  korisnik, pending, odjeli, recentOdjelIds, onUpdate, onSave, saving,
+  korisnik, datum, pending, odjeli, recentOdjelIds, onUpdate, onSave, saving,
 }: {
   korisnik: Korisnik;
+  datum: string;
   pending: PendingRow;
   odjeli: Odjel[];
   recentOdjelIds: string[];
@@ -74,7 +76,7 @@ function RosterNewRow({
   onSave: () => void;
   saving: boolean;
 }) {
-  const { recent: recentOdjeli, rest: sortedOdjeli } = splitOdjeliByRecent(odjeli, recentOdjelIds);
+  const grupe = useMemo(() => grupeOdjela(odjeli, recentOdjelIds, datum), [odjeli, recentOdjelIds, datum]);
   const uid = useId();
 
   const noOdjelNeeded = pending.vrsta ? NO_ODJEL_VRSTE.has(pending.vrsta) : false;
@@ -114,19 +116,9 @@ function RosterNewRow({
               onChange={(e) => onUpdate({ odjelId: e.target.value })}
             >
               <option value="">Odjel...</option>
-              {recentOdjeli.length > 0 && (
-                <optgroup label="Nedavno rađeni">
-                  {recentOdjeli.map((o) => (
-                    <option key={o.id} value={o.id}>{o.gj} / {o.broj}</option>
-                  ))}
-                </optgroup>
-              )}
-              <optgroup label={recentOdjeli.length > 0 ? "Ostali odjeli" : "Odjeli"}>
-                {sortedOdjeli.map((o) => (
-                  <option key={o.id} value={o.id}>{o.gj} / {o.broj}</option>
-                ))}
-              </optgroup>
+              <OdjelOpcije grupe={grupe} />
             </select>
+            <OdjelNapomena odjeli={odjeli} odjelId={pending.odjelId} datum={datum} />
           </div>
         )}
 
@@ -248,9 +240,8 @@ export default function UnosUcinkaPage() {
       // Pre-populate odjel for workers assigned to exactly one department
       const auto: Record<string, PendingRow> = {};
       workers.forEach((k) => {
-        if (k.odjeliIds?.length === 1) {
-          auto[k.id] = { ...emptyPending(), odjelId: k.odjeliIds[0] };
-        }
+        const odjelId = jediniOdjel(k.odjeliIds, od, datum);
+        if (odjelId) auto[k.id] = { ...emptyPending(), odjelId };
       });
       setPendingRows(auto);
     }).catch(() => setMsg("Greška pri učitavanju podataka. Osvježi stranicu."));
@@ -346,9 +337,7 @@ export default function UnosUcinkaPage() {
         const next = { ...prev };
         // Reset to auto-populate if single odjel
         const k = korisnici.find((k) => k.id === korisnikId);
-        next[korisnikId] = k?.odjeliIds?.length === 1
-          ? { ...emptyPending(), odjelId: k.odjeliIds[0] }
-          : emptyPending();
+        next[korisnikId] = { ...emptyPending(), odjelId: jediniOdjel(k?.odjeliIds, odjeli, datum) };
         return next;
       });
     } catch (e) {
@@ -378,8 +367,9 @@ export default function UnosUcinkaPage() {
         const auto: Record<string, PendingRow> = {};
         korisnici.forEach((k) => {
           if (odbijeni.includes(k)) auto[k.id] = prev[k.id];
-          else if (k.odjeliIds?.length === 1) {
-            auto[k.id] = { ...emptyPending(), odjelId: k.odjeliIds[0] };
+          else {
+            const odjelId = jediniOdjel(k.odjeliIds, odjeli, datum);
+            if (odjelId) auto[k.id] = { ...emptyPending(), odjelId };
           }
         });
         return auto;
@@ -529,6 +519,7 @@ export default function UnosUcinkaPage() {
             const newRow = !danZakljucan && showsNewRow(k.id) && (
               <RosterNewRow
                 korisnik={k}
+                datum={datum}
                 pending={getPending(k.id)}
                 odjeli={odjeli}
                 recentOdjelIds={recentOdjeliPerKorisnik.get(k.id) ?? []}
@@ -556,6 +547,7 @@ export default function UnosUcinkaPage() {
                           form={editForm}
                           onChange={(patch) => setEditForm((f) => ({ ...f, ...patch }))}
                           odjeli={odjeli}
+                          datum={datum}
                           saving={editSaving}
                           error={editError}
                           onSubmit={handleSaveEdit}

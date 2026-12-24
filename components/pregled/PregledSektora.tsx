@@ -109,6 +109,7 @@ function Sadrzaj({ podaci, sumarijaId, mjesec, onOtvori }: {
     zakljucano: podaci.zakljucano,
     prosliMjesec: `${prosli}-01` >= EVIDENCIJA_OD_DATUM ? prosli : null,
     opisDatuma,
+    bezProjektanta: podaci.bezProjektanta,
   });
   const kasne = paznja.filter((s) => s.hitno).length;
   const zaMjesec = kljucMjeseca(mjesec) === kljucMjeseca(tekuci()) ? "ovaj mjesec" : monthYearLabel(mjesec.godina, mjesec.mjesec);

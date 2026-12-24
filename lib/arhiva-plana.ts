@@ -43,6 +43,27 @@ export function ostvarenoPoPlanu(odjeli: readonly Odjel[], unosi: readonly RadUO
   return zbir;
 }
 
+export interface NapredakPlana {
+  /** Godina doznake; null = rad nije pripao nijednom planu, pa se gleda cijeli odjel i samo ta godina */
+  plan: number | null;
+  povrsina: number;
+  ha: number;
+}
+
+/**
+ * Koliko je plana odjela doznačeno do kraja perioda. Gleda se plan kojem pripada rad u periodu, a ne zbir
+ * svih godina: odjel koji se vrati u plan nakon više godina ponovo kreće od nule.
+ */
+export function napredakPlana(o: Odjel, uPeriodu: readonly RadUOdjelu[], doKraja: readonly RadUOdjelu[]): NapredakPlana {
+  const planovi = uPeriodu.map((u) => planUnosa(o, u.datum)).filter((g) => g !== null);
+  const plan = planovi.length ? Math.max(...planovi) : null;
+  const godina = uPeriodu.at(-1)?.datum.slice(0, 4) ?? "";
+  const ha = doKraja
+    .filter((u) => u.vrsta === "DOZNAKA" && (plan !== null ? planUnosa(o, u.datum) === plan : u.datum.startsWith(godina)))
+    .reduce((s, u) => s + (Number(u.hektari) || 0), 0);
+  return { plan, povrsina: plan !== null ? odjelZaGodinu(o, plan).povrsina : Number(o.povrsina) || 0, ha };
+}
+
 const NISTA: Ostvareno = { ha: 0, stabala: 0, km: 0 };
 
 export interface RedArhive {

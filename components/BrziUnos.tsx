@@ -7,7 +7,8 @@ import type { Odjel, UnosRada, VrstaRada } from "@/lib/types";
 import { VRSTA } from "@/lib/vrste";
 import { prijedlogIzZadnjeg } from "@/lib/brzi-unos";
 import { editFormToPayload, NO_ODJEL_VRSTE } from "@/lib/unos-edit";
-import { recentOdjelIdsByInzinjer, splitOdjeliByRecent } from "@/lib/recent";
+import { grupeOdjela, recentOdjelIdsByInzinjer } from "@/lib/recent";
+import { projektantOdjela } from "@/lib/plan-sjece";
 import { krajTekucegMjeseca, ucinakLabel, VRSTE_UNAPRIJED, zabranaUpisa } from "@/lib/sihtarica";
 import { useZakljucavanje } from "@/hooks/useZakljucavanje";
 import { porukaGreske } from "@/lib/zakljucavanje";
@@ -16,6 +17,7 @@ import { fmtDateLong, localDateStr, parseDecimal } from "@/lib/format";
 import { jeNedjelja } from "@/lib/praznici";
 import { isOffline } from "@/lib/firebase";
 import { OdjelPlocica } from "@/components/OdjelPlocica";
+import { OdjelNapomena, OdjelOpcije } from "@/components/OdjelOpcije";
 import { Icon } from "@/components/Icon";
 
 const RAD: readonly VrstaRada[] = ["DOZNAKA", "VLAKA", "TEREN", "KANCELARIJA"];
@@ -78,18 +80,21 @@ export function BrziUnos({ pocetniDatum, za, onZatvori }: { pocetniDatum: string
   // unaprijed se upisuju samo odsustva, pa je za budući dan zadan godišnji
   const vrsta = vrstaIzbor ?? (datum > localDateStr() ? "GODISNJI" : prijedlog?.vrsta ?? "DOZNAKA");
   const trebaOdjel = !NO_ODJEL_VRSTE.has(vrsta);
-  const predlozeni = odjelIzbor ?? prijedlog?.odjelId ?? "";
-  // arhiviran ili tuđi odjel iz historije se ne smije tiho upisati
-  const odjelId = odjeli.some((o) => o.id === predlozeni) ? predlozeni : "";
+  const grupe = useMemo(
+    () => grupeOdjela(odjeli, (userId && mojiUnosi ? recentOdjelIdsByInzinjer(mojiUnosi).get(userId) : undefined) ?? [], datum),
+    [odjeli, mojiUnosi, userId, datum],
+  );
+  // prijedlog iz zadnjeg rada vrijedi dok je odjel aktuelan; arhiviran, tuđi ili završen se ne smije tiho upisati
+  const prijedlogOdjel = grupe.nedavno.some((o) => o.id === prijedlog?.odjelId) ? prijedlog?.odjelId : undefined;
+  const odjelId = (odjelIzbor && odjeli.some((o) => o.id === odjelIzbor) ? odjelIzbor : prijedlogOdjel) ?? "";
 
-  const nedavni = useMemo(() => {
-    const ids = (userId && mojiUnosi ? recentOdjelIdsByInzinjer(mojiUnosi).get(userId) : undefined) ?? [];
-    return splitOdjeliByRecent(odjeli, ids.slice(0, 3));
-  }, [odjeli, mojiUnosi, userId]);
   const plocice = useMemo(() => {
+    // dok nema skorašnjeg rada u novom planu, nude se odjeli dodijeljeni ovom projektantu
+    const dodijeljeni = userId ? grupe.uPlanu.filter((o) => projektantOdjela(o, grupe.godina, new Map()) === userId) : [];
+    const prvi = [...grupe.nedavno.slice(0, 3), ...dodijeljeni].slice(0, 3);
     const izabrani = odjeli.find((o) => o.id === odjelId);
-    return izabrani && !nedavni.recent.some((o) => o.id === izabrani.id) ? [izabrani, ...nedavni.recent.slice(0, 2)] : nedavni.recent;
-  }, [odjeli, odjelId, nedavni]);
+    return izabrani && !prvi.some((o) => o.id === izabrani.id) ? [izabrani, ...prvi.slice(0, 2)] : prvi;
+  }, [odjeli, odjelId, grupe, userId]);
 
   const dnevni = useMemo(() => (mojiUnosi ?? []).filter((u) => u.datum.slice(0, 10) === datum), [mojiUnosi, datum]);
   // zadnji unos iste vrste na istom odjelu — samo kao nagovještaj u praznom polju
@@ -228,9 +233,10 @@ export function BrziUnos({ pocetniDatum, za, onZatvori }: { pocetniDatum: string
               ) : (
                 <select aria-label="Odjel" value={odjelId} onChange={(e) => { setOdjelIzbor(e.target.value); setGreska(""); }} className={polje}>
                   <option value="">Odaberi odjel…</option>
-                  {[...nedavni.recent, ...nedavni.rest].map((o) => <option key={o.id} value={o.id}>{o.gj} / {o.broj}</option>)}
+                  <OdjelOpcije grupe={grupe} />
                 </select>
               )}
+              <OdjelNapomena odjeli={odjeli} odjelId={odjelId} datum={datum} />
             </div>
           )}
 

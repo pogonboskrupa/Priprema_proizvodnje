@@ -11,6 +11,7 @@ import { useRouter } from "next/navigation";
 import { exportXlsx } from "@/lib/export";
 import { fmtDate, fmtDateShort, localDateStr, fmtFiksno } from "@/lib/format";
 import { fmtBroj } from "@/lib/sihtarica";
+import { godinaSjece } from "@/lib/plan-sjece";
 import { godineEvidencije, mjeseciEvidencije, EVIDENCIJA_OD_DATUM } from "@/lib/godine";
 import { prethodniRef, NAZIV_PRETHODNOG, type Period } from "@/lib/usporedba";
 import { Delta } from "@/components/Delta";
@@ -24,6 +25,8 @@ type Tip = "odjel" | "inzinjer";
 
 type OdjelRow = {
   odjel: { id: unknown; gj: string; broj: string; povrsina: number };
+  /** Godina doznake plana kojem pripada rad; null = odjel nije u planu */
+  plan: number | null;
   ukupnoHektara: number;
   kumulativnoHektara: number;
   ukupnoStabala: number;
@@ -456,9 +459,10 @@ function OdjelIzvjestaj({ rows, period, usporedba }: { rows: OdjelRow[]; period:
     const data = rows.map((r) => ({
       Odjel: r.odjel.broj,
       GJ: r.odjel.gj,
-      "Površina (ha)": r.odjel.povrsina,
+      Sječa: r.plan !== null ? godinaSjece(r.plan) : "nije u planu",
+      "Površina u planu (ha)": r.odjel.povrsina,
       "Obrađeno u periodu (ha)": r.ukupnoHektara,
-      "Ukupno do kraja perioda (ha)": r.kumulativnoHektara,
+      "Ukupno u planu do kraja perioda (ha)": r.kumulativnoHektara,
       "Preostalo (ha)": r.preostalo,
       Stabala: r.ukupnoStabala,
       "Vlake (km)": r.ukupnoKm,
@@ -472,7 +476,7 @@ function OdjelIzvjestaj({ rows, period, usporedba }: { rows: OdjelRow[]; period:
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <StatCard label="Obrađeno u periodu" value={`${fmtBroj(ukupnoHa)} ha`} color="green"
           sub={u && <Delta cur={ukupnoHa} prev={u.ha} />} />
-        <StatCard label="Površina odjela" value={`${fmtBroj(ukupnoPovrsina)} ha`} color="blue"
+        <StatCard label="Površina u planu" value={`${fmtBroj(ukupnoPovrsina)} ha`} color="blue"
           sub={`${rows.length} ${rows.length === 1 ? "odjel" : "odjela"} sa aktivnošću`} />
         <StatCard label="Doznačenih stabala" value={stabalaLabel(ukupnoSt)} color="emerald"
           sub={u && <Delta cur={ukupnoSt} prev={u.stabala} dec={0} />} />
@@ -487,9 +491,9 @@ function OdjelIzvjestaj({ rows, period, usporedba }: { rows: OdjelRow[]; period:
             <thead className="border-b border-gray-200 dark:border-gray-700">
               <tr className="text-left">
                 <th className={thCls}>Odjel</th>
-                <th className={`${thCls} text-right`}>Površina (ha)</th>
+                <th className={`${thCls} text-right`} title="Površina odjela u planu te sječe; za prenesen odjel samo ostatak">U planu (ha)</th>
                 <th className={`${thCls} text-right`}>U periodu (ha)</th>
-                <th className={`${thCls} text-right`} title="Sva doznaka u odjelu do kraja odabranog perioda">Ukupno (ha)</th>
+                <th className={`${thCls} text-right`} title="Doznaka u tom planu do kraja odabranog perioda; rad iz ranijih planova se ne sabira">Ukupno (ha)</th>
                 <th className={`${thCls} text-right`}>Preostalo (ha)</th>
                 <th className={`${thCls} text-right`}>Stabala</th>
                 <th className={`${thCls} text-right`}>Vlake (km)</th>
@@ -502,6 +506,9 @@ function OdjelIzvjestaj({ rows, period, usporedba }: { rows: OdjelRow[]; period:
                   <td className="px-4 py-3 whitespace-nowrap">
                     <span className="text-gray-500 dark:text-gray-400 text-xs">{r.odjel.gj} /</span>
                     <span className="font-medium text-gray-900 dark:text-gray-100 ml-1">{r.odjel.broj}</span>
+                    <span className={`block text-[11px] ${r.plan !== null ? "text-gray-500 dark:text-gray-400" : "text-amber-700 dark:text-amber-400"}`}>
+                      {r.plan !== null ? `sječa ${godinaSjece(r.plan)}` : "nije u planu"}
+                    </span>
                   </td>
                   <td className="px-4 py-3 text-right text-gray-500 dark:text-gray-400">{fmtBroj(r.odjel.povrsina)}</td>
                   <td className="px-4 py-3 text-right font-semibold text-green-700 dark:text-green-400">{r.ukupnoHektara > 0 ? fmtBroj(r.ukupnoHektara) : "–"}</td>

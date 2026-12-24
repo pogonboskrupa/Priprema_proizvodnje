@@ -5,6 +5,7 @@ import { useBrziUnos } from "@/context/BrziUnosContext";
 import { VRSTA, vrsta as stilVrste } from "@/lib/vrste";
 import { fmtBroj, ucinakLabel } from "@/lib/sihtarica";
 import { prijedlogIzZadnjeg, ponedjeljakSedmice } from "@/lib/brzi-unos";
+import { jeAktuelan } from "@/lib/recent";
 import { jeNedjelja, jeRadniDan, jeVikend, praznik } from "@/lib/praznici";
 import { localDateStr } from "@/lib/format";
 import { OdjelPlocica } from "@/components/OdjelPlocica";
@@ -23,7 +24,9 @@ export function DanasUpis({ unosi }: { unosi: UnosRada[] | null }) {
   const nedjelja = jeNedjelja(danas);
   const neradni = praznik(danas) ?? (jeVikend(danas) ? (nedjelja ? "Nedjelja" : "Subota") : null);
   const prijedlog = prijedlogIzZadnjeg(unosi, danas);
-  const odjel = prijedlog && unosi.find((u) => u.odjelId === prijedlog.odjelId && u.odjel)?.odjel;
+  // završen odjel iz prošlog plana se ne predlaže, kao ni u brzom unosu
+  const zadnjiOdjel = prijedlog && unosi.find((u) => u.odjelId === prijedlog.odjelId && u.odjel)?.odjel;
+  const odjel = zadnjiOdjel && jeAktuelan(zadnjiOdjel, danas) ? zadnjiOdjel : null;
   // uz doznaku/vlaku isti dan smije još rada; uz ostalo ne
   const mozeJos = dnevni.length > 0 && dnevni.every((u) => u.vrsta === "DOZNAKA" || u.vrsta === "VLAKA");
 

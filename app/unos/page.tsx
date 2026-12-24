@@ -9,7 +9,8 @@ import type { Odjel, Korisnik, UnosRada, VrstaRada } from "@/lib/types";
 import { ConfirmModal } from "@/components/ConfirmModal";
 import { exportXlsx } from "@/lib/export";
 import { fmtDate, localDateStr, parseDecimal, parseCount, fmtFiksno } from "@/lib/format";
-import { recentOdjelIdsByInzinjer, splitOdjeliByRecent } from "@/lib/recent";
+import { grupeOdjela, jediniOdjel, recentOdjelIdsByInzinjer } from "@/lib/recent";
+import { OdjelNapomena, OdjelOpcije } from "@/components/OdjelOpcije";
 import { VRSTA, vrsta as vrstaStyle } from "@/lib/vrste";
 import { EVIDENCIJA_OD_DATUM, mjeseciEvidencije } from "@/lib/godine";
 import { isOffline } from "@/lib/firebase";
@@ -132,8 +133,7 @@ export default function UnosPage() {
 
   function handleKorisnikChange(id: string) {
     const kor = korisnici.find((k) => k.id === id);
-    const odjelId = kor?.odjeliIds?.length === 1 ? kor.odjeliIds[0] : "";
-    setForm((f) => ({ ...f, inzinjerId: id, odjelId }));
+    setForm((f) => ({ ...f, inzinjerId: id, odjelId: jediniOdjel(kor?.odjeliIds, odjeli, f.datum) }));
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -216,10 +216,7 @@ export default function UnosPage() {
   });
 
   const currentInzinjerId = isWorker ? session.userId : form.inzinjerId;
-  const { recent: formOdjeliRecent, rest: formOdjeliRest } = splitOdjeliByRecent(
-    odjeli,
-    recentOdjelIdsByInzinjer(unosi).get(currentInzinjerId) ?? []
-  );
+  const formGrupe = grupeOdjela(odjeli, recentOdjelIdsByInzinjer(unosi).get(currentInzinjerId) ?? [], form.datum);
 
   const filterSummary = filteredUnosi.reduce(
     (acc, u) => {
@@ -402,19 +399,9 @@ export default function UnosPage() {
                   required
                 >
                   <option value="">Odaberi odjel...</option>
-                  {formOdjeliRecent.length > 0 && (
-                    <optgroup label="Nedavno rađeni">
-                      {formOdjeliRecent.map((o) => (
-                        <option key={o.id} value={o.id}>{o.gj} / {o.broj}</option>
-                      ))}
-                    </optgroup>
-                  )}
-                  <optgroup label={formOdjeliRecent.length > 0 ? "Ostali odjeli" : "Odjeli"}>
-                    {formOdjeliRest.map((o) => (
-                      <option key={o.id} value={o.id}>{o.gj} / {o.broj}</option>
-                    ))}
-                  </optgroup>
+                  <OdjelOpcije grupe={formGrupe} />
                 </select>
+                <OdjelNapomena odjeli={odjeli} odjelId={form.odjelId} datum={form.datum} />
               </div>
             )}
 

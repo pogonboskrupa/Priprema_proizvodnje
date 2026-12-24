@@ -2,24 +2,25 @@
 import type { Odjel } from "@/lib/types";
 import { NO_ODJEL_VRSTE, type UnosEditForm as Form } from "@/lib/unos-edit";
 import { VRSTA, VRSTE } from "@/lib/vrste";
-import { cmpOdjel } from "@/lib/format";
+import { grupeOdjela } from "@/lib/recent";
+import { OdjelOpcije } from "@/components/OdjelOpcije";
 
 export const inputSmCls = "w-full border border-gray-300 dark:border-gray-600 rounded-lg px-2 py-1.5 text-sm bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-1 focus:ring-green-500";
 export const labelSmCls = "block text-[11px] font-medium text-gray-500 dark:text-gray-400 mb-0.5";
 
 export function UnosEditForm({
-  form, onChange, odjeli, saving, error, onSubmit, onCancel,
+  form, onChange, odjeli, datum, saving, error, onSubmit, onCancel,
 }: {
   form: Form;
   onChange: (patch: Partial<Form>) => void;
   odjeli: Odjel[];
+  /** Dan unosa: određuje koji se plan nudi prvi */
+  datum: string;
   saving: boolean;
   error: string;
   onSubmit: () => void;
   onCancel: () => void;
 }) {
-  const sortedOdjeli = [...odjeli].sort(cmpOdjel);
-
   return (
     <form onSubmit={(e) => { e.preventDefault(); onSubmit(); }} className="space-y-3">
       <div className="flex flex-wrap gap-1.5">
@@ -40,9 +41,7 @@ export function UnosEditForm({
           <select className={inputSmCls} value={form.odjelId}
             onChange={(e) => onChange({ odjelId: e.target.value })}>
             <option value="">Odjel...</option>
-            {sortedOdjeli.map((o) => (
-              <option key={o.id} value={o.id}>{o.gj} / {o.broj}</option>
-            ))}
+            <OdjelOpcije grupe={grupeOdjela(odjeli, [], datum)} />
           </select>
         </div>
       )}

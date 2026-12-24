@@ -13,6 +13,16 @@ Gdje promijeniti verziju: `lib/version.ts`, konstanta `VERSION`.
 
 ---
 
+## [2.0.2] — 2026-12-24
+
+### Arhiva godina, faza 4 (plan u unosu i izvještajima)
+- **Unos rada** (brzi unos, Unos rada, Unos učinka, Šihtarica, izmjena unosa): prvo se nude odjeli iz plana te godine, zatim nezavršeni iz prošle sječe, a ostali su u grupi "Nisu u planu"
+- Odjel završen u prošlom planu više se ne predlaže sam; ispod izbora piše kad rad ne ide u plan te godine
+- Brzi unos na početku novog plana nudi odjele dodijeljene projektantu
+- **Izvještaji → Učinak po odjelu:** površina, preostalo i napredak računaju se po planu te sječe, a ne preko svih godina; uz odjel piše za koju je sječu
+- **Moji odjeli:** učinak i procenat su iz trenutnog plana odjela
+- **Treba pažnju (Šef):** broj nezavršenih odjela bez projektanta, za tekući i naredni plan
+
 ## [2.0.1] — 2026-12-24
 
 ### Plan doznake za kasnije godine

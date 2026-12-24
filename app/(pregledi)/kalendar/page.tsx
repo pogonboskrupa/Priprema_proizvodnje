@@ -751,6 +751,7 @@ export default function KalendarPage() {
                         form={editForm}
                         onChange={(patch) => setEditForm((f) => ({ ...f, ...patch }))}
                         odjeli={odjeli}
+                        datum={u.datum.slice(0, 10)}
                         saving={editSaving}
                         error={editError}
                         onSubmit={handleSaveEdit}

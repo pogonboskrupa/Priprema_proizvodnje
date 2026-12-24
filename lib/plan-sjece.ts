@@ -115,3 +115,16 @@ export function ostatakPlana(s: StanjeOdjela, doznacenoHa: number): { ha: number
   if (s.doznaceno) return { ha: 0, cet: 0, lis: 0 };
   return { ha: zaokruzi(s.povrsina - doznacenoHa), cet: zaokruzi(s.plan_cet - s.real_cet), lis: zaokruzi(s.plan_lis - s.real_lis) };
 }
+
+/** Nezavršeni odjeli bez projektanta u tekućem i narednom planu */
+export function odjeliBezProjektanta(
+  odjeli: readonly Odjel[], stara: ReadonlyMap<string, string>, tekuca: number,
+): { godina: number; odjel: Odjel }[] {
+  return [tekuca, tekuca + 1].flatMap((godina) => odjeli
+    .filter((o) => {
+      if (o.arhiviran || !jeUPlanu(o, godina, tekuca) || projektantOdjela(o, godina, stara)) return false;
+      const s = odjelZaGodinu(o, godina);
+      return !(s.doznaceno && s.vlakeProjektovane);
+    })
+    .map((odjel) => ({ godina, odjel })));
+}

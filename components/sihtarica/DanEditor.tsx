@@ -2,7 +2,8 @@
 import { useState } from "react";
 import type { Odjel, UnosRada, VrstaRada } from "@/lib/types";
 import { editFormToPayload, NO_ODJEL_VRSTE, type UnosEditForm as Form, type UnosEditPayload } from "@/lib/unos-edit";
-import { splitOdjeliByRecent } from "@/lib/recent";
+import { grupeOdjela } from "@/lib/recent";
+import { OdjelNapomena, OdjelOpcije } from "@/components/OdjelOpcije";
 import { VRSTA, vrsta as vrstaStyle } from "@/lib/vrste";
 import { zabranaUpisa, zabranaIzmjene, ucinakLabel, unioDrugi, DANI_KRATKO, VRSTE_UNAPRIJED, type DanSihtarice } from "@/lib/sihtarica";
 import { UnioOtkrij } from "@/components/UnioOtkrij";
@@ -44,13 +45,12 @@ export function DanEditor({
   onUpdate: (id: string, data: UnosEditPayload) => Promise<boolean>;
   onDelete: (u: UnosRada) => void;
 }) {
-  const zadnjiOdjel = dan.unosi.find((u) => u.odjelId)?.odjelId ?? recentIds[0] ?? "";
+  const grupe = grupeOdjela(odjeli, recentIds, dan.datum);
+  const zadnjiOdjel = dan.unosi.find((u) => u.odjelId)?.odjelId ?? grupe.nedavno[0]?.id ?? "";
   const [form, setForm] = useState<Form>(() => prazanForm("DOZNAKA", zadnjiOdjel));
   const [edit, setEdit] = useState<{ id: string; form: Form } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-
-  const { recent, rest } = splitOdjeliByRecent(odjeli, recentIds);
 
   async function run(action: () => Promise<boolean>): Promise<boolean> {
     setBusy(true);
@@ -132,6 +132,7 @@ export function DanEditor({
                     form={edit.form}
                     onChange={(patch) => setEdit({ id: u.id, form: { ...edit.form, ...patch } })}
                     odjeli={odjeli}
+                    datum={dan.datum}
                     saving={busy}
                     error={error}
                     onSubmit={sacuvajIzmjenu}
@@ -208,15 +209,9 @@ export function DanEditor({
                   <select id={`odjel-${dan.datum}`} className={inputSmCls} value={form.odjelId}
                     onChange={(e) => setForm({ ...form, odjelId: e.target.value })}>
                     <option value="">Odjel...</option>
-                    {recent.length > 0 && (
-                      <optgroup label="Nedavno rađeni">
-                        {recent.map((o) => <option key={o.id} value={o.id}>{o.gj} / {o.broj}</option>)}
-                      </optgroup>
-                    )}
-                    <optgroup label={recent.length > 0 ? "Ostali odjeli" : "Odjeli"}>
-                      {rest.map((o) => <option key={o.id} value={o.id}>{o.gj} / {o.broj}</option>)}
-                    </optgroup>
+                    <OdjelOpcije grupe={grupe} />
                   </select>
+                  <OdjelNapomena odjeli={odjeli} odjelId={form.odjelId} datum={dan.datum} />
                 </div>
               )}
               {form.vrsta === "DOZNAKA" && (

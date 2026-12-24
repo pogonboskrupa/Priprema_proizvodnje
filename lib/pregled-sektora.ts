@@ -56,6 +56,8 @@ export interface UlazPaznje {
   /** "YYYY-MM" prošlog mjeseca; null ako za njega nema evidencije */
   prosliMjesec: string | null;
   opisDatuma: (iso: string) => string;
+  /** Nezavršeni odjeli bez projektanta, po planu (godina doznake) i šumariji */
+  bezProjektanta: readonly { godina: number; sumarijaId: string; broj: number }[];
 }
 
 export function stavkePaznje(u: UlazPaznje): StavkaPaznje[] {
@@ -89,6 +91,19 @@ export function stavkePaznje(u: UlazPaznje): StavkaPaznje[] {
     ostale.push({
       kljuc: "plan", naslov: `Plan doznake za sječu ${godinaSjece(Number(u.danas.slice(0, 4)))}`,
       opis: `plan po projektantima nije unesen${sve ? ` · ${nazivi(bezPlana)}` : ""}`, hitno: false, href: "/realizacija",
+    });
+  }
+
+  for (const godina of [...new Set(u.bezProjektanta.map((x) => x.godina))].sort()) {
+    const poSumariji = u.redovi.flatMap((r) => {
+      const broj = u.bezProjektanta.find((x) => x.godina === godina && x.sumarijaId === r.sumarija.id)?.broj ?? 0;
+      return broj ? [{ naziv: kratkiNaziv(r.sumarija.naziv), broj }] : [];
+    });
+    if (!poSumariji.length) continue;
+    ostale.push({
+      kljuc: `projektant-${godina}`, naslov: `Odjeli bez projektanta: ${poSumariji.reduce((s, x) => s + x.broj, 0)}`,
+      opis: `sječa ${godinaSjece(godina)}${sve ? ` · ${poSumariji.map((x) => `${x.naziv} (${x.broj})`).join(", ")}` : ""}`,
+      hitno: false, href: "/odjeli",
     });
   }
 

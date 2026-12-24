@@ -6,6 +6,7 @@ import { getMojiOdjeliData, getUcinakPoOdjelima, getKorisnik, getKorisnici, upda
 import type { Korisnik, Odjel } from "@/lib/types";
 import { godinaPlanaOdjela, godinaSjece, izmijeniGodinu, odjelZaGodinu, projektantOdjela, staraRjesenja } from "@/lib/plan-sjece";
 import { fmtDateShort, fmtFiksno } from "@/lib/format";
+import { fmtBroj } from "@/lib/sihtarica";
 import { porukaGreske } from "@/lib/zakljucavanje";
 
 const ELABORAT_URL = "https://pogonboskrupa.github.io/Pregled_po_odsjecima/";
@@ -66,11 +67,12 @@ export default function MojiOdjeliPage() {
   useEffect(() => {
     if (!mojiOdjeliKey) { setStatsPerOdjel({}); return; }
     let cancelled = false;
-    getUcinakPoOdjelima(mojiOdjeliKey.split(","))
+    const moji = new Set(mojiOdjeliKey.split(","));
+    getUcinakPoOdjelima(allOdjeli.filter((o) => moji.has(o.id)).map((odjel) => ({ odjel, godina: godinaPlanaOdjela(odjel) })))
       .then((s) => { if (!cancelled) setStatsPerOdjel(s); })
       .catch(() => {});
     return () => { cancelled = true; };
-  }, [mojiOdjeliKey]);
+  }, [mojiOdjeliKey, allOdjeli]);
 
   function toast(m: string) { setMsg(m); setTimeout(() => setMsg(""), 3000); }
 
@@ -225,8 +227,8 @@ export default function MojiOdjeliPage() {
             const takenByOther = owner && owner !== me?.id;
             const ownerKorisnik = takenByOther ? korisnici.find((k) => k.id === owner) : null;
             const stats = statsPerOdjel[odjel.id] ?? { ha: 0, stabala: 0, km: 0 };
-            const { plan_cet: planCet, plan_lis: planLis } = odjelZaGodinu(odjel, planGodina ?? new Date().getFullYear());
-            const povrsina = Number(odjel.povrsina) || 0;
+            // površina i učinak su iz plana na kojem se odjel sada vodi
+            const { plan_cet: planCet, plan_lis: planLis, povrsina } = odjelZaGodinu(odjel, planGodina ?? new Date().getFullYear());
             const postotak = povrsina > 0 ? Math.min(100, Math.round((stats.ha / povrsina) * 100)) : 0;
 
             return (
@@ -251,7 +253,7 @@ export default function MojiOdjeliPage() {
                       </span>
                       {povrsina > 0 && (
                         <span className="ml-2 text-xs text-gray-500 dark:text-gray-400">
-                          {povrsina} ha
+                          {fmtBroj(povrsina)} ha
                         </span>
                       )}
                       <span className="ml-2 text-xs text-gray-500 dark:text-gray-400">
@@ -333,7 +335,7 @@ export default function MojiOdjeliPage() {
                       <StatTile
                         label="Plan ha"
                         value={povrsina > 0 ? `${postotak}%` : "—"}
-                        unit={povrsina > 0 ? `od ${povrsina} ha` : ""}
+                        unit={povrsina > 0 ? `od ${fmtBroj(povrsina)} ha` : ""}
                         highlight={postotak >= 90}
                       />
                     )}
@@ -344,7 +346,7 @@ export default function MojiOdjeliPage() {
                     <div className="space-y-1">
                       <div className="flex justify-between text-xs text-gray-500 dark:text-gray-400">
                         <span>Doznaka ha</span>
-                        <span>{fmtFiksno(stats.ha, 2)} / {povrsina} ha</span>
+                        <span>{fmtFiksno(stats.ha, 2)} / {fmtBroj(povrsina)} ha</span>
                       </div>
                       <div className="h-2 bg-gray-100 dark:bg-gray-700 rounded-full overflow-hidden">
                         <div

@@ -25,15 +25,16 @@ export function PrenosNezavrsenih({ odjeli, projektanti, stara, godina, onSnimlj
   const [snima, setSnima] = useState(false);
   const [greska, setGreska] = useState("");
 
-  const ids = odjeli.map((o) => o.id).join(",");
+  // lista se pravi pri svakom crtanju stranice; ponovo se čita tek kad se promijeni njen sadržaj
+  const [izvor, setIzvor] = useState(odjeli);
+  if (izvor !== odjeli && (izvor.length !== odjeli.length || izvor.some((o, i) => o !== odjeli[i]))) setIzvor(odjeli);
   useEffect(() => {
     let otkazano = false;
-    // odjel još nije u novom planu, pa sav rad od početka prošle godine pripada starom
-    getUcinakPoOdjelima(ids.split(","), `${prosla}-01-01`)
+    getUcinakPoOdjelima(izvor.map((odjel) => ({ odjel, godina: prosla })))
       .then((u) => { if (!otkazano) setDoznaceno(Object.fromEntries(Object.entries(u).map(([id, x]) => [id, x.ha]))); })
       .catch(() => { if (!otkazano) setGreska("Doznačena površina nije učitana. Provjeri internet i osvježi stranicu."); });
     return () => { otkazano = true; };
-  }, [ids, prosla]);
+  }, [izvor, prosla]);
 
   if (!doznaceno) return <p role={greska ? "alert" : undefined} className={`mb-6 text-sm ${greska ? "text-red-700 dark:text-red-300" : "text-gray-400"}`}>{greska || "Računam ostatak…"}</p>;
 

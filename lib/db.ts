@@ -28,7 +28,7 @@ import type { Odjel, OdjelGodina, Inzinjer, UnosRada, UnosRadaForm, Korisnik, Br
 import { localDateStr, cmpOdjel } from './format';
 import { EVIDENCIJA_OD } from './godine';
 import { projektantOdjela, staraRjesenja, type StavkaPlana } from './plan-sjece';
-import { ostvarenoPoPlanu, snimakZaArhivu, type RadUOdjelu } from './arhiva-plana';
+import { napredakPlana, ostvarenoPoPlanu, planUnosa, snimakZaArhivu, type RadUOdjelu } from './arhiva-plana';
 import { ODSUSTVA } from './vrste';
 import { agregirajPoSumarijama, type RedSumarije, type UnosZaZbir } from './po-sumarijama';
 import { saZadanim, zadanePostavke, ZADANE_POSTAVKE, type IzvjestajPostavke } from './izvjestaj-postavke';
@@ -802,8 +802,15 @@ export async function getMojiOdjeliData(): Promise<{
 
 export type OdjelUcinak = { ha: number; stabala: number; km: number; zadnjiRad?: string };
 
-/** Ukupan rad svih projektanata, ali samo u traženim odjelima (ne cijela baza); od = prvi dan "YYYY-MM-DD" */
-export async function getUcinakPoOdjelima(odjelIds: readonly string[], od = ''): Promise<Record<string, OdjelUcinak>> {
+/**
+ * Rad svih projektanata, ali samo u traženim odjelima (ne cijela baza). Broji se rad koji pripada planu
+ * date godine (null = sav rad); zadnjiRad je zadnji dan rada bez obzira na plan.
+ */
+export async function getUcinakPoOdjelima(
+  stavke: readonly { odjel: Odjel; godina: number | null }[],
+): Promise<Record<string, OdjelUcinak>> {
+  const poId = new Map(stavke.map((s) => [s.odjel.id, s]));
+  const odjelIds = [...poId.keys()];
   const chunks: string[][] = [];
   for (let i = 0; i < odjelIds.length; i += 30) chunks.push(odjelIds.slice(i, i + 30)); // limit za "in"
   const results = await Promise.all(chunks.map((c) => queryColFresh('unosi', [where('odjelId', 'in', c)])));
@@ -812,9 +819,10 @@ export async function getUcinakPoOdjelima(odjelIds: readonly string[], od = ''):
   for (const u of results.flat()) {
     const odjelId = u.odjelId as string;
     const d = String(u.datum ?? '').slice(0, 10);
-    if (d < od) continue;
     if (!stats[odjelId]) stats[odjelId] = { ha: 0, stabala: 0, km: 0 };
     if (d > (stats[odjelId].zadnjiRad ?? '')) stats[odjelId].zadnjiRad = d;
+    const s = poId.get(odjelId);
+    if (!s || (s.godina !== null && planUnosa(s.odjel, d) !== s.godina)) continue;
     if (u.vrsta === 'DOZNAKA') {
       stats[odjelId].ha += Number(u.hektari) || 0;
       stats[odjelId].stabala += Number(u.brojStabala) || 0;
@@ -985,13 +993,17 @@ export async function getIzvjestaj(
   ]);
 
   if (tip === 'odjel') {
-    // Preostalo i napredak moraju uključiti i ranije periode, ne samo odabrani
-    const kumulativnoHa: Record<string, number> = {};
-    for (const u of doKrajaRaw) {
-      if (u.vrsta !== 'DOZNAKA' || !u.odjelId) continue;
-      const k = u.odjelId as string;
-      kumulativnoHa[k] = (kumulativnoHa[k] || 0) + (Number(u.hektari) || 0);
-    }
+    const poOdjelu = (lista: readonly Record<string, unknown>[]) => {
+      const m = new Map<string, RadUOdjelu[]>();
+      for (const u of lista as unknown as RadUOdjelu[]) {
+        if (!u.odjelId) continue;
+        const l = m.get(u.odjelId);
+        if (l) l.push(u); else m.set(u.odjelId, [u]);
+      }
+      return m;
+    };
+    const uPeriodu = poOdjelu(unosiRaw);
+    const doKraja = poOdjelu(doKrajaRaw);
 
     const grouped: Record<string, { ha: number; stabala: number; km: number; count: number }> = {};
     for (const u of unosiRaw) {
@@ -1008,12 +1020,13 @@ export async function getIzvjestaj(
       .sort(cmpOdjel)
       .map((o) => {
         const g = grouped[o.id as string];
-        const povrsina = Number(o.povrsina) || 0;
-        const kumulativno = kumulativnoHa[o.id as string] || 0;
+        const id = o.id as string;
+        const { plan, povrsina, ha: kumulativno } = napredakPlana(o as unknown as Odjel, uPeriodu.get(id) ?? [], doKraja.get(id) ?? []);
         const preostalo = povrsina - kumulativno;
         const postotak = povrsina > 0 ? Math.round((kumulativno / povrsina) * 100) : 0;
         return {
           odjel: { id: o.id, gj: o.gj, broj: o.broj, povrsina },
+          plan,
           ukupnoHektara: g.ha,
           kumulativnoHektara: kumulativno,
           ukupnoStabala: g.stabala,
