@@ -6,6 +6,11 @@ import { useCetkaPotez, type Cetka } from "./Cetka";
 
 const DOW = ["P", "U", "S", "Č", "P", "S", "N"];
 
+// Zbirovi ostaju uz desni rub; na telefonu ne, jer bi s imenom prekrili sve dane
+const ZBIR_LIJEPLJEN = "lg:sticky lg:z-10 print:static";
+/** Razmak od desnog ruba: Σ (2.5rem + linija) pa po 2rem za svaku vrstu iza ove */
+const zbirDesno = (i: number) => ({ right: `calc(2.5rem + 1px + ${(VRSTE_POMOCNI.length - 1 - i) * 2}rem)` });
+
 interface Props {
   radnici: PomocniRadnik[];
   kalendar: DanMjeseca[];
@@ -30,7 +35,7 @@ export function PregledMatrica({ radnici, kalendar, sihte, danas, cetka, disable
   const stickyCell = "sticky left-0 z-10 bg-white dark:bg-gray-900 border-r border-r-gray-200 dark:border-r-gray-700";
 
   return (
-    <div className={`rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 shadow-sm overflow-x-auto select-none ${disabled ? "opacity-60 pointer-events-none" : ""}`}>
+    <div className={`rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 shadow-sm overflow-x-auto lg:scroll-pr-[15rem] select-none ${disabled ? "opacity-60 pointer-events-none" : ""}`}>
       <table className="w-full border-separate border-spacing-0 text-xs tabular-nums">
         <thead>
           <tr>
@@ -45,13 +50,13 @@ export function PregledMatrica({ radnici, kalendar, sihte, danas, cetka, disable
               </th>
             ))}
             {VRSTE_POMOCNI.map((v, i) => (
-              <th key={v} scope="col" title={POMOCNI[v].label}
-                className={`w-8 min-w-[2rem] px-1 py-1.5 text-center text-[11px] font-semibold border-b border-gray-200 dark:border-gray-700 ${POMOCNI[v].text} ${i === 0 ? "border-l" : ""}`}>
-                {POMOCNI[v].kod}
+              <th key={v} scope="col" title={POMOCNI[v].label} style={zbirDesno(i)}
+                className={`${ZBIR_LIJEPLJEN} bg-white dark:bg-gray-900 w-8 min-w-[2rem] px-1 py-1.5 text-center text-[11px] font-semibold border-b border-gray-200 dark:border-gray-700 ${POMOCNI[v].text} ${i === 0 ? "border-l" : ""}`}>
+                <span className="block w-6">{POMOCNI[v].kod}</span>
               </th>
             ))}
-            <th scope="col" title="Ukupno upisanih dana" className="w-10 min-w-[2.5rem] px-1.5 py-1.5 text-center text-[11px] font-semibold text-gray-700 dark:text-gray-200 border-b border-l border-gray-200 dark:border-gray-700">
-              Σ
+            <th scope="col" title="Ukupno upisanih dana" className={`${ZBIR_LIJEPLJEN} lg:right-0 bg-white dark:bg-gray-900 w-10 min-w-[2.5rem] px-1.5 py-1.5 text-center text-[11px] font-semibold text-gray-700 dark:text-gray-200 border-b border-l border-gray-200 dark:border-gray-700`}>
+              <span className="block w-7">Σ</span>
             </th>
           </tr>
         </thead>
@@ -107,12 +112,12 @@ export function PregledMatrica({ radnici, kalendar, sihte, danas, cetka, disable
                   );
                 })}
                 {VRSTE_POMOCNI.map((v, i) => (
-                  <td key={v} className={`px-1 text-center border-b border-gray-100 dark:border-gray-800 ${i === 0 ? "border-l border-l-gray-200 dark:border-l-gray-700" : ""} ${rez.po[v] ? "font-semibold text-gray-700 dark:text-gray-200" : "text-gray-300 dark:text-gray-600"}`}>
-                    {rez.po[v] || "·"}
+                  <td key={v} style={zbirDesno(i)} className={`${ZBIR_LIJEPLJEN} bg-white dark:bg-gray-900 px-1 text-center border-b border-gray-100 dark:border-gray-800 ${i === 0 ? "border-l border-l-gray-200 dark:border-l-gray-700" : ""} ${rez.po[v] ? "font-semibold text-gray-700 dark:text-gray-200" : "text-gray-300 dark:text-gray-600"}`}>
+                    <span className="block w-6">{rez.po[v] || "·"}</span>
                   </td>
                 ))}
-                <td className="px-1.5 text-center font-bold text-gray-900 dark:text-gray-50 border-b border-l border-gray-100 border-l-gray-200 dark:border-gray-800 dark:border-l-gray-700">
-                  {rez.ukupno || "–"}
+                <td className={`${ZBIR_LIJEPLJEN} lg:right-0 bg-white dark:bg-gray-900 px-1.5 text-center font-bold text-gray-900 dark:text-gray-50 border-b border-l border-gray-100 border-l-gray-200 dark:border-gray-800 dark:border-l-gray-700`}>
+                  <span className="block w-7">{rez.ukupno || "–"}</span>
                 </td>
               </tr>
               </Fragment>
@@ -129,7 +134,7 @@ export function PregledMatrica({ radnici, kalendar, sihte, danas, cetka, disable
                 {n || "·"}
               </td>
             ))}
-            <td colSpan={VRSTE_POMOCNI.length + 1} className="border-l border-gray-200 dark:border-gray-700" />
+            <td colSpan={VRSTE_POMOCNI.length + 1} className={`${ZBIR_LIJEPLJEN} lg:right-0 bg-gray-50 dark:bg-gray-800 border-l border-gray-200 dark:border-gray-700`} />
           </tr>
         </tfoot>
       </table>

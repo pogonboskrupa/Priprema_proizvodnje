@@ -13,6 +13,11 @@ Gdje promijeniti verziju: `lib/version.ts`, konstanta `VERSION`.
 
 ---
 
+## [1.9.7] — 2026-12-24
+
+### Pomoćni radnici
+- Zbirovi (T, K, GO, B, N, O, Σ) stoje uz desni rub tabele dok se dani skrolaju (od 1024 px)
+
 ## [1.9.6] — 2026-12-23
 
 ### Širi i pregledniji prikaz na računaru
