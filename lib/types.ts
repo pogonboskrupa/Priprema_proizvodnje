@@ -32,6 +32,11 @@ export interface Korisnik {
   updatedAt: string;
 }
 
+export interface Ostvareno { ha: number; stabala: number; km: number }
+
+/** Ko je i kad zaključao plan jedne godine */
+export interface BravaPlana { korisnikId: string; datum: string }
+
 /** Odjel u planu jedne godine doznake (siječe se godinu kasnije); čitaj kroz lib/plan-sjece */
 export interface OdjelGodina {
   /** m³ */
@@ -44,6 +49,10 @@ export interface OdjelGodina {
   povrsina?: number;
   /** Godina doznake iz koje je ostatak prenesen */
   prenesenoIz?: number;
+  /** Dan prenosa "YYYY-MM-DD": rad do tada pripada starom planu */
+  prenesenoDana?: string;
+  /** Zapisano pri zaključavanju plana */
+  ostvareno?: Ostvareno;
   doznaceno?: boolean;
   vlakeProjektovane?: boolean;
   /** Projektant s rješenjem; null = izričito nije dodijeljen */

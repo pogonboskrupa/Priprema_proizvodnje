@@ -1,4 +1,5 @@
 import { monthYearLabel } from "@/lib/format";
+import { godinaSjece } from "@/lib/plan-sjece";
 
 /** "YYYY-MM": taj mjesec i svi raniji su zaključani; null = ništa nije zaključano */
 export type ZakljucanoDo = string | null;
@@ -19,7 +20,10 @@ export function zakljucanoLabel(zakljucanoDo: string): string {
   return monthYearLabel(y, m);
 }
 
-export class ZakljucanMjesecError extends Error {
+/** Greška čija poruka je namijenjena korisniku */
+class ZakljucanoError extends Error {}
+
+export class ZakljucanMjesecError extends ZakljucanoError {
   constructor(datum: string) {
     const mj = zakljucanoLabel(datum.slice(0, 7));
     super(`${mj[0].toUpperCase()}${mj.slice(1)} je zaključan — izmjene može napraviti samo admin.`);
@@ -27,9 +31,16 @@ export class ZakljucanMjesecError extends Error {
   }
 }
 
-/** Poruka greške za prikaz: zaključan mjesec ima svoju, ostalo generičku */
+export class ZakljucanPlanError extends ZakljucanoError {
+  constructor(godina: number) {
+    super(`Plan za sječu ${godinaSjece(godina)} je zaključan. Otključati ga može samo Šef sektora.`);
+    this.name = "ZakljucanPlanError";
+  }
+}
+
+/** Poruka greške za prikaz: zaključan mjesec ili plan ima svoju, ostalo generičku */
 export function porukaGreske(e: unknown, genericka: string): string {
-  return e instanceof ZakljucanMjesecError ? e.message : genericka;
+  return e instanceof ZakljucanoError ? e.message : genericka;
 }
 
 // Admin zaobilazi zaključavanje; postavlja ga AuthProvider iz sesije

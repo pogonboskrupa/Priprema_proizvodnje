@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import type { Korisnik, Odjel } from "@/lib/types";
 import { upisiUPlan } from "@/lib/db";
 import { fmtFiksno } from "@/lib/format";
+import { porukaGreske } from "@/lib/zakljucavanje";
 import { godinaSjece } from "@/lib/plan-sjece";
 import { procitajTabelu, provjeriUvoz, redUTekst, type StatusReda } from "@/lib/uvoz-plana";
 
@@ -38,8 +39,8 @@ export function ZalijepiOdjele({ odjeli, projektanti, godina, onSnimljeno }: {
       await upisiUPlan(godina, stavke);
       setTekst(neispravni.map((r) => redUTekst(r.red)).join("\n"));
       await onSnimljeno(`U plan za sječu ${godinaSjece(godina)} upisano odjela: ${stavke.length}.${neispravni.length ? ` Nije snimljeno: ${neispravni.length} — ostali su u polju za popravku.` : ""}`);
-    } catch {
-      setGreska("Lista nije snimljena. Provjeri internet i pokušaj ponovo.");
+    } catch (e) {
+      setGreska(porukaGreske(e, "Lista nije snimljena. Provjeri internet i pokušaj ponovo."));
     } finally {
       setSnima(false);
     }

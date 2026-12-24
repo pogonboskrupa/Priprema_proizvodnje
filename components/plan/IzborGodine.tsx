@@ -9,12 +9,12 @@ const NA_DUGMADIMA = 3;
 
 export function IzborGodine() {
   const { session } = useAuth();
-  const { godina, tekuca, setGodina } = useGodinaPlana();
+  const { godina, tekuca, setGodina, brava } = useGodinaPlana();
   // Prije prijave se ne crta: stranica izgrađena prošle godine nosila bi stare godine u HTML-u
   if (!session) return null;
   const godine = godineEvidencije({ iSljedeca: true });
   const starije = godine.slice(NA_DUGMADIMA);
-  const faza = (g: number) => (g > tekuca ? "u pripremi" : g === tekuca ? "u toku" : "arhiva");
+  const faza = (g: number) => (g > tekuca ? "u pripremi" : g === tekuca ? "u toku" : brava(g) ? "zaključano" : "arhiva");
 
   return (
     <div className="flex max-w-full flex-wrap items-center gap-2">

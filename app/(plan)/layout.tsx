@@ -6,12 +6,14 @@ import { Icon, type IconName } from "@/components/Icon";
 import { isActive } from "@/lib/nav";
 import { GodinaPlanaProvider } from "@/context/GodinaPlanaContext";
 import { IzborGodine } from "@/components/plan/IzborGodine";
+import { BravaObavijest } from "@/components/plan/BravaObavijest";
 
 // Odjeli su zadani podtab; URL-ovi stranica su ostali isti, pa postojeće veze i oznake rade
 const PODTABOVI: readonly { href: string; label: string; icon: IconName }[] = [
   { href: "/odjeli", label: "Odjeli", icon: "map" },
   { href: "/plan", label: "Plan doznake", icon: "tree" },
   { href: "/realizacija", label: "Realizacija", icon: "trend" },
+  { href: "/arhiva", label: "Arhiva godina", icon: "calendar" },
 ];
 
 export default function PlanDoznakeLayout({ children }: { children: ReactNode }) {
@@ -38,6 +40,7 @@ export default function PlanDoznakeLayout({ children }: { children: ReactNode })
       </nav>
       <IzborGodine />
       </div>
+      {path.replace(/\/$/, "") !== "/arhiva" && <BravaObavijest />}
       {children}
     </GodinaPlanaProvider>
   );

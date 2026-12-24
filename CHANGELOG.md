@@ -13,6 +13,15 @@ Gdje promijeniti verziju: `lib/version.ts`, konstanta `VERSION`.
 
 ---
 
+## [2.0.0] — 2026-12-24
+
+### Arhiva godina, faza 3 (zaključavanje i plan naspram ostvarenog)
+- Novi podtab **Arhiva godina**: sve godine jedna do druge (završeni odjeli, ha, %, stabala, vlake, m³), a klik na godinu daje njene odjele; Excel i štampa
+- **Zaključavanje plana** prošle godine po šumariji (vodeći projektant ili Šef); otključava samo Šef sektora
+- Pri zaključavanju se zapisuje stanje svakog odjela, pa kasnija izmjena površine, projektanta ili unosa ne mijenja arhivu
+- Zaključan plan je samo za pregled u Odjelima, Planu doznake i Realizaciji; ni rješenja u Moji odjeli se ne mogu mijenjati
+- Doznaka završena u januaru računa se u stari plan dok odjel nije u novom
+
 ## [1.9.9] — 2026-12-24
 
 ### Arhiva godina, faza 2 (priprema novog plana)

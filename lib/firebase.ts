@@ -338,7 +338,7 @@ export async function setDocById(col: string, id: string, data: Record<string, u
   await confirmOrQueue(setDoc(doc(db, col, id), { ...data, updatedAt: Timestamp.now() }, { merge: !!opts.merge }));
 }
 
-export interface UpisUPaketu { col: string; id: string; data: Record<string, unknown>; novi?: boolean }
+export interface UpisUPaketu { col: string; id: string; data: Record<string, unknown>; novi?: boolean; /** Dopuni postojeći dokument ili ga napravi */ spoji?: boolean }
 
 /** ID novog dokumenta prije upisa, da ga drugi upisi u istom paketu mogu koristiti */
 export const noviId = (col: string): string => doc(collection(db, col)).id;
@@ -351,7 +351,8 @@ export async function upisiPaket(upisi: readonly UpisUPaketu[]) {
     const paket = writeBatch(db);
     for (const u of upisi.slice(i, i + 450)) {
       const ref = doc(db, u.col, u.id);
-      if (u.novi) paket.set(ref, { ...u.data, createdAt: now, updatedAt: now });
+      if (u.spoji) paket.set(ref, { ...u.data, updatedAt: now }, { merge: true });
+      else if (u.novi) paket.set(ref, { ...u.data, createdAt: now, updatedAt: now });
       else paket.update(ref, { ...u.data, updatedAt: now });
     }
     await confirmOrQueue(paket.commit());

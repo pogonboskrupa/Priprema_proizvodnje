@@ -6,6 +6,7 @@ import { getMojiOdjeliData, getUcinakPoOdjelima, getKorisnik, getKorisnici, upda
 import type { Korisnik, Odjel } from "@/lib/types";
 import { godinaPlanaOdjela, godinaSjece, izmijeniGodinu, odjelZaGodinu, projektantOdjela, staraRjesenja } from "@/lib/plan-sjece";
 import { fmtDateShort, fmtFiksno } from "@/lib/format";
+import { porukaGreske } from "@/lib/zakljucavanje";
 
 const ELABORAT_URL = "https://pogonboskrupa.github.io/Pregled_po_odsjecima/";
 
@@ -126,8 +127,8 @@ export default function MojiOdjeliPage() {
       upisi(release ? null : session.userId);
       toast(release ? "Rješenje uklonjeno ✓" : "Rješenje preuzeto ✓");
       return true;
-    } catch {
-      toast("Greška: za rješenje je potrebna internet veza. Pokušaj ponovo.");
+    } catch (e) {
+      toast(`Greška: ${porukaGreske(e, "za rješenje je potrebna internet veza. Pokušaj ponovo.")}`);
       return false;
     } finally {
       setSaving(false);

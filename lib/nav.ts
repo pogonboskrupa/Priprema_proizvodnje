@@ -24,7 +24,7 @@ const I = {
   izvjestaji: { href: "/izvjestaji", label: "Izvještaji", desc: "Sedmično, mjesečno i godišnje", icon: "chart" },
   izvjestajiAdmin: { href: "/izvjestaji", label: "Izvještaji", desc: "Izvještaji i statistika", icon: "chart", match: ["/statistika"] },
   izvjestajiSektor: { href: "/izvjestaji", label: "Izvještaji", desc: "Izvještaji, statistika i kalendar", icon: "chart", match: ["/statistika", "/kalendar"] },
-  planDoznake: { href: "/odjeli", label: "Plan doznake", desc: "Odjeli, plan sječe i realizacija", icon: "tree", match: ["/plan", "/realizacija", "/odjel"] },
+  planDoznake: { href: "/odjeli", label: "Plan doznake", desc: "Odjeli, plan sječe i realizacija", icon: "tree", match: ["/plan", "/realizacija", "/arhiva", "/odjel"] },
   elaborat: { href: "/elaborat", label: "Elaborat", desc: "Drvna masa i prirast po odsjecima", icon: "book" },
   mojiOdjeli: { href: "/moji-odjeli", label: "Moji odjeli", desc: "Moji odjeli i rješenja", icon: "map" },
   pomocniRadnici: { href: "/pomocni-radnici", label: "Pomoćni radnici", short: "Radnici", desc: "Evidencija pomoćnih radnika", icon: "hardhat" },

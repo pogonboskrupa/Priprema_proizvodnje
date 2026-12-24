@@ -2,7 +2,8 @@
 import { useEffect, useState } from "react";
 import type { Korisnik, Odjel } from "@/lib/types";
 import { getUcinakPoOdjelima, upisiUPlan } from "@/lib/db";
-import { fmtFiksno, parseDecimal, parseM3 } from "@/lib/format";
+import { porukaGreske } from "@/lib/zakljucavanje";
+import { fmtFiksno, localDateStr, parseDecimal, parseM3 } from "@/lib/format";
 import { godinaSjece, odjelZaGodinu, ostatakPlana, projektantOdjela, type StavkaPlana } from "@/lib/plan-sjece";
 
 type Polja = { ha: string; cet: string; lis: string };
@@ -49,7 +50,7 @@ export function PrenosNezavrsenih({ odjeli, projektanti, stara, godina, onSnimlj
       polja: {
         povrsina: ha ?? 0, plan_cet: cet ?? 0, plan_lis: lis ?? 0,
         doznaceno: s.doznaceno, vlakeProjektovane: s.vlakeProjektovane,
-        projektantId: projektant?.id ?? null, prenesenoIz: prosla,
+        projektantId: projektant?.id ?? null, prenesenoIz: prosla, prenesenoDana: localDateStr(),
       },
     };
     return { o, s, uradjeno, ost, polja, projektant, neispravan, stavka };
@@ -71,8 +72,8 @@ export function PrenosNezavrsenih({ odjeli, projektanti, stara, godina, onSnimlj
       await upisiUPlan(godina, izabrani.map((r) => r.stavka));
       await onSnimljeno(`U plan za sječu ${godinaSjece(godina)} preneseno odjela: ${izabrani.length}. Plan za ${godinaSjece(prosla)} nije mijenjan.`);
       setOznaceni(new Set());
-    } catch {
-      setGreska("Prenos nije uspio i ništa nije promijenjeno. Provjeri internet i pokušaj ponovo.");
+    } catch (e) {
+      setGreska(porukaGreske(e, "Prenos nije uspio i ništa nije promijenjeno. Provjeri internet i pokušaj ponovo."));
     } finally {
       setSnima(false);
     }

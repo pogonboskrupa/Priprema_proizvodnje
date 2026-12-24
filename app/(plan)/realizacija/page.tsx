@@ -6,6 +6,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useRouter } from "next/navigation";
 import type { Odjel } from "@/lib/types";
 import { VRSTA } from "@/lib/vrste";
+import { porukaGreske } from "@/lib/zakljucavanje";
 import { useGodinaPlana } from "@/context/GodinaPlanaContext";
 import { godinaSjece, jeUPlanu, odjelZaGodinu, type StanjeOdjela } from "@/lib/plan-sjece";
 import { parseDecimal, cmpOdjel, fmtFiksno } from "@/lib/format";
@@ -281,7 +282,9 @@ function OdjelKartica({ o, period }: { o: OdjelRed; period?: OdjelPeriodRada }) 
 // ─── Plan/projektant tab ─────────────────────────────────────────────────────
 
 function PlanProjektantTab({ session, year }: { session: { role: string; userId: string }; year: number }) {
+  const { brava } = useGodinaPlana();
   const isAdmin = session.role === "admin";
+  const smijeUrediti = isAdmin && !brava(year);
   const isWorker = session.role === "worker";
 
   const [rows, setRows] = useState<PlanProjektantRed[]>([]);
@@ -315,8 +318,8 @@ function PlanProjektantTab({ session, year }: { session: { role: string; userId:
       await setPlanHa(id, year, plan ?? 0);
       setEditId(null);
       setRows(await getGodisnjePlanPoProjektantu(year));
-    } catch {
-      setErr("Greška pri snimanju plana.");
+    } catch (e) {
+      setErr(porukaGreske(e, "Greška pri snimanju plana."));
     } finally {
       setSaving(false);
     }
@@ -368,7 +371,7 @@ function PlanProjektantTab({ session, year }: { session: { role: string; userId:
                   <th className="text-right px-4 py-3 font-bold">Odrađeno ha</th>
                   <th className="text-right px-4 py-3 font-bold">Vlake km</th>
                   <th className="px-4 py-3 font-bold text-left min-w-[170px]">Napredak</th>
-                  {isAdmin && <th className="px-4 py-3" />}
+                  {smijeUrediti && <th className="px-4 py-3" />}
                 </tr>
               </thead>
               <tbody>
@@ -434,7 +437,7 @@ function PlanProjektantTab({ session, year }: { session: { role: string; userId:
                           <span className="text-xs text-gray-400 dark:text-gray-500">nema plana</span>
                         )}
                       </td>
-                      {isAdmin && (
+                      {smijeUrediti && (
                         <td className="px-4 py-3 text-right whitespace-nowrap">
                           {isEditing ? (
                             <div className="flex gap-2 justify-end">
@@ -467,7 +470,7 @@ function PlanProjektantTab({ session, year }: { session: { role: string; userId:
                     <td className="px-4 py-3 text-right tabular-nums text-green-700 dark:text-green-400">{fmtFiksno(totalDone, 2)}</td>
                     <td className="px-4 py-3 text-right tabular-nums text-amber-700 dark:text-amber-400">{fmtFiksno(totalKm, 2)}</td>
                     <td className="px-4 py-3 text-xs tabular-nums text-gray-600 dark:text-gray-300">{totalPlan > 0 ? `${Math.round(totalPct)}% od plana` : "–"}</td>
-                    <td />
+                    {smijeUrediti && <td />}
                   </tr>
                 </tfoot>
               )}
@@ -476,7 +479,7 @@ function PlanProjektantTab({ session, year }: { session: { role: string; userId:
         )}
       </div>
 
-      {isAdmin && (
+      {smijeUrediti && (
         <p className="text-xs text-gray-400 dark:text-gray-500">
           „Uredi plan“ postavlja cilj hektara za {year}. godinu — svaka godina ima svoj plan. Enter potvrđuje, Escape odustaje.
         </p>

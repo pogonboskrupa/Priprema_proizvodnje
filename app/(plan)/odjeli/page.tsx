@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { SortTh, sortiraj, type SortStanje } from "@/components/SortTh";
 import { getOdjeli, createOdjel, updateOdjel, updateOdjelGodina, arhivirajOdjel, getKorisnici, postaviProjektanta } from "@/lib/db";
 import { godinaSjece, izmijeniGodinu, jeUPlanu, jeZaPrenos, odjelZaGodinu, projektantOdjela, staraRjesenja, type StanjeOdjela } from "@/lib/plan-sjece";
+import { porukaGreske } from "@/lib/zakljucavanje";
 import { useGodinaPlana } from "@/context/GodinaPlanaContext";
 import { VanPlana } from "@/components/plan/VanPlana";
 import { ZalijepiOdjele } from "@/components/plan/ZalijepiOdjele";
@@ -60,10 +61,11 @@ const FILTERI: { id: StatusFilter; label: string; test: (o: OdjelRed) => boolean
 ];
 
 function StatusToggle({
-  active, spinning, activeClass, inactiveClass, onClick,
+  active, spinning, zakljucan, activeClass, inactiveClass, onClick,
 }: {
   active: boolean;
   spinning: boolean;
+  zakljucan: boolean;
   activeClass: string;
   inactiveClass: string;
   onClick: () => void;
@@ -71,8 +73,8 @@ function StatusToggle({
   return (
     <button
       onClick={onClick}
-      disabled={spinning}
-      title={active ? "Označeno — klikni za uklanjanje" : "Nije urađeno — klikni za označavanje"}
+      disabled={spinning || zakljucan}
+      title={zakljucan ? "Plan je zaključan" : active ? "Označeno — klikni za uklanjanje" : "Nije urađeno — klikni za označavanje"}
       className={`inline-flex items-center justify-center w-7 h-7 rounded-full border transition-colors disabled:opacity-60 ${active ? activeClass : inactiveClass}`}
     >
       {spinning ? (
@@ -121,7 +123,8 @@ export default function OdjeliPage() {
   const [err, setErr] = useState("");
   const [info, setInfo] = useState("");
   const [dodajeUPlan, setDodajeUPlan] = useState(false);
-  const { godina, tekuca } = useGodinaPlana();
+  const { godina, tekuca, brava, odjelZakljucan } = useGodinaPlana();
+  const zakljucano = !!brava(godina);
   const sjeca = godinaSjece(godina);
   const [korisnici, setKorisnici] = useState<Korisnik[]>([]);
   const [rjesenjeSaving, setRjesenjeSaving] = useState<string | null>(null);
@@ -168,9 +171,9 @@ export default function OdjeliPage() {
     setRjesenjeSaving(o.id);
     try {
       await postaviProjektanta(o.id, godina, korisnikId);
-    } catch {
+    } catch (e) {
       primijeni(o.id, { projektantId: prije });
-      setErr("Greška pri snimanju projektanta odjela. Provjeri internet i pokušaj ponovo.");
+      setErr(porukaGreske(e, "Greška pri snimanju projektanta odjela. Provjeri internet i pokušaj ponovo."));
     } finally {
       setRjesenjeSaving(null);
     }
@@ -243,7 +246,7 @@ export default function OdjeliPage() {
       okColor: "amber",
       onOk: async () => {
         setConfirmState(null);
-        try { await updateOdjelGodina(o.id, godina, { uPlanu: false }); } catch { setErr("Greška pri uklanjanju iz plana."); }
+        try { await updateOdjelGodina(o.id, godina, { uPlanu: false }); } catch (e) { setErr(porukaGreske(e, "Greška pri uklanjanju iz plana.")); }
         load();
       },
     });
@@ -395,9 +398,9 @@ export default function OdjeliPage() {
     setToggling(key);
     try {
       await updateOdjelGodina(o.id, godina, { [field]: newVal });
-    } catch {
+    } catch (e) {
       primijeni(o.id, { [field]: !newVal });
-      setErr("Greška pri snimanju statusa odjela.");
+      setErr(porukaGreske(e, "Greška pri snimanju statusa odjela."));
     } finally {
       setToggling(null);
     }
@@ -449,7 +452,7 @@ export default function OdjeliPage() {
       )}
 
       {/* Mode toggle (samo kad nije edit) */}
-      {!editId && (
+      {!editId && !zakljucano && (
         <div role="group" aria-label="Način dodavanja odjela" className="flex flex-wrap gap-2 mb-4 print:hidden">
           {([
             ["jedan", "Pojedinačno"],
@@ -467,15 +470,15 @@ export default function OdjeliPage() {
         </div>
       )}
 
-      {prikaz === "excel" && (sumarijaId === null
+      {!zakljucano && prikaz === "excel" && (sumarijaId === null
         ? <p className="mb-6 rounded-xl border border-dashed border-gray-300 dark:border-gray-700 px-4 py-6 text-sm text-gray-600 dark:text-gray-300">{bezSumarije}</p>
         : <ZalijepiOdjele key={`excel-${godina}`} odjeli={sviOdjeli} projektanti={projektanti} godina={godina} onSnimljeno={snimljenaLista} />)}
-      {prikaz === "prenos" && (
+      {!zakljucano && prikaz === "prenos" && (
         <PrenosNezavrsenih key={`prenos-${godina}`} odjeli={zaPrenos} projektanti={projektanti} stara={stara} godina={godina} onSnimljeno={snimljenaLista} />
       )}
 
       {/* ── Pojedinačna forma ─────────────────────────────────────────────── */}
-      {prikaz === "jedan" && (
+      {!zakljucano && prikaz === "jedan" && (
         <form
           onSubmit={handleSubmit}
           className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm p-5 mb-6 grid grid-cols-1 sm:grid-cols-4 gap-3 print:hidden"
@@ -534,7 +537,7 @@ export default function OdjeliPage() {
       )}
 
       {/* ── Grupna forma ──────────────────────────────────────────────────── */}
-      {prikaz === "grupno" && (
+      {!zakljucano && prikaz === "grupno" && (
         <form
           onSubmit={handleBulkSubmit}
           className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm p-5 mb-6 space-y-4 print:hidden"
@@ -779,7 +782,7 @@ export default function OdjeliPage() {
                                     <select
                                       aria-label={`Projektant odjela ${o.gj} / ${o.broj}`}
                                       value={vlasnik?.id ?? ""}
-                                      disabled={rjesenjeSaving === o.id}
+                                      disabled={rjesenjeSaving === o.id || odjelZakljucan(o)}
                                       onChange={(e) => promijeniRjesenje(o, e.target.value)}
                                       className={`print:hidden w-full max-w-[11rem] border rounded-md px-1.5 py-1 text-xs bg-white dark:bg-gray-800 disabled:opacity-50 ${
                                         vlasnik
@@ -802,6 +805,7 @@ export default function OdjeliPage() {
                               <StatusToggle
                                 active={!!o.doznaceno}
                                 spinning={toggling === `${o.id}-doz`}
+                                zakljucan={odjelZakljucan(o)}
                                 activeClass="bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300 border-green-300 dark:border-green-700"
                                 inactiveClass="bg-gray-100 text-gray-400 dark:bg-gray-800 dark:text-gray-600 border-gray-300 dark:border-gray-600"
                                 onClick={() => toggleStatus(o, "doznaceno")}
@@ -811,6 +815,7 @@ export default function OdjeliPage() {
                               <StatusToggle
                                 active={!!o.vlakeProjektovane}
                                 spinning={toggling === `${o.id}-vlak`}
+                                zakljucan={odjelZakljucan(o)}
                                 activeClass="bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300 border-amber-300 dark:border-amber-700"
                                 inactiveClass="bg-gray-100 text-gray-400 dark:bg-gray-800 dark:text-gray-600 border-gray-300 dark:border-gray-600"
                                 onClick={() => toggleStatus(o, "vlakeProjektovane")}
@@ -831,7 +836,7 @@ export default function OdjeliPage() {
                                     Odustani
                                   </button>
                                 </div>
-                              ) : (
+                              ) : !odjelZakljucan(o) && (
                                 <div className="flex flex-col items-end gap-0.5">
                                   <button onClick={() => startEdit(o)} className="text-blue-600 dark:text-blue-400 hover:underline text-xs">
                                     Uredi
@@ -858,7 +863,7 @@ export default function OdjeliPage() {
         })()
       )}
 
-      <VanPlana key={`van-${godina}`} odjeli={vanPlana} godina={godina} otvoreno={odjeli.length === 0} snima={dodajeUPlan} onDodaj={dodajUPlan} />
+      {!zakljucano && <VanPlana key={`van-${godina}`} odjeli={vanPlana} godina={godina} otvoreno={odjeli.length === 0} snima={dodajeUPlan} onDodaj={dodajUPlan} />}
 
       {arhivirani.length > 0 && (
         <div className="mt-6">

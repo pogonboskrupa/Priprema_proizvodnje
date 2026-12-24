@@ -22,16 +22,18 @@ import {
   setDocById,
   deleteField,
   onSnapshot,
+  collection,
 } from './firebase';
-import type { Odjel, OdjelGodina, Inzinjer, UnosRada, UnosRadaForm, Korisnik, PomocniRadnik, VrstaPomocnog, VrstaRada } from './types';
+import type { Odjel, OdjelGodina, Inzinjer, UnosRada, UnosRadaForm, Korisnik, BravaPlana, PomocniRadnik, VrstaPomocnog, VrstaRada } from './types';
 import { localDateStr, cmpOdjel } from './format';
 import { EVIDENCIJA_OD } from './godine';
 import { projektantOdjela, staraRjesenja, type StavkaPlana } from './plan-sjece';
+import { ostvarenoPoPlanu, snimakZaArhivu, type RadUOdjelu } from './arhiva-plana';
 import { ODSUSTVA } from './vrste';
 import { agregirajPoSumarijama, type RedSumarije, type UnosZaZbir } from './po-sumarijama';
 import { saZadanim, zadanePostavke, ZADANE_POSTAVKE, type IzvjestajPostavke } from './izvjestaj-postavke';
 import { ocistiTeme, type Tema, type Teme } from './izgled';
-import { jeZakljucan, jeAdminSesija, ZakljucanMjesecError, type ZakljucanoDo } from './zakljucavanje';
+import { jeZakljucan, jeAdminSesija, ZakljucanMjesecError, ZakljucanPlanError, type ZakljucanoDo } from './zakljucavanje';
 import { aktivniOpseg, uOpsegu, sumarijaOd, jeProjektant, postavkeDocId, DEFAULT_SUMARIJA_ID, DEFAULT_SUMARIJA_NAZIV, type Sumarija } from './sumarija';
 
 // ── Unosi: normalizacija ID-a projektanta ────────────────────────────────────
@@ -129,6 +131,7 @@ export async function postaviProjektanta(
   odjelId: string, godina: number, korisnikId: string | null, samoZa?: string,
 ): Promise<RjesenjeResult> {
   await authReady();
+  await provjeriPlanOdjela(godina, [odjelId]);
   const stara = godina === EVIDENCIJA_OD
     ? staraRjesenja((await getAllFresh('users')) as unknown as Korisnik[])
     : new Map<string, string>();
@@ -215,6 +218,7 @@ const planNovogOdjela = (godina: number, polja: OdjelGodina): Record<string, Odj
 /** Novi odjel ulazi u plan zadane godine doznake */
 export async function createOdjel(data: { gj: string; broj: string; povrsina: number }, godina: number): Promise<Odjel> {
   const sumarijaId = aktivniOpseg();
+  await provjeriPlan(godina, [sumarijaOd({ sumarijaId })]);
   const raw = await create('odjeli', { ...data, poGodini: planNovogOdjela(godina, {}), ...(sumarijaId && { sumarijaId }) } as Record<string, unknown>);
   return raw as unknown as Odjel;
 }
@@ -233,6 +237,8 @@ const poljaGodine = (godina: number, g: OdjelGodina): Record<string, unknown> =>
 /** Cijela lista (Excel ili prenos) kao jedan upis, da prekid ne ostavi pola plana */
 export async function upisiUPlan(godina: number, stavke: readonly StavkaPlana[]): Promise<void> {
   const sumarijaId = aktivniOpseg();
+  await provjeriPlan(godina, [sumarijaOd({ sumarijaId })]);
+  await provjeriPlanOdjela(godina, stavke.flatMap((s) => ('id' in s ? [s.id] : [])));
   const odjeli = stavke.map((s) => 'id' in s
     ? { col: 'odjeli', id: s.id, projektantId: s.polja.projektantId, data: poljaGodine(godina, { ...s.polja, uPlanu: true }) }
     : { col: 'odjeli', id: noviId('odjeli'), projektantId: s.polja.projektantId, novi: true,
@@ -250,6 +256,7 @@ export async function upisiUPlan(godina: number, stavke: readonly StavkaPlana[])
 export async function updateOdjelGodina(
   id: string, year: number, g: Omit<OdjelGodina, 'projektantId'>, povrsina?: number,
 ): Promise<void> {
+  await provjeriPlanOdjela(year, [id]);
   await update('odjeli', id, { ...poljaGodine(year, g), ...(povrsina !== undefined && { povrsina }) });
 }
 
@@ -334,8 +341,75 @@ export async function getGodisnjePlanPoProjektantu(year: number): Promise<PlanPr
 }
 
 export async function setPlanHa(korisnikId: string, year: number, planHa: number): Promise<void> {
+  const k = await getById('users', korisnikId);
+  if (k) await provjeriPlan(year, [sumarijaOd(k)]);
   // dotted path mijenja samo tu godinu, ostale ostaju
   await update('users', korisnikId, { [`planHaPoGodini.${year}`]: planHa });
+}
+
+// ── Zaključavanje plana godine (arhiva) ───────────────────────────────────────
+// Dokument po šumariji: postavke/plan_zakljucan → { godine: { "2026": { korisnikId, datum } } }.
+// Za razliku od mjeseci važi i za admina: plan mijenjaju samo admini, pa brava inače ne bi ništa čuvala.
+
+const BRAVE_DOC = 'plan_zakljucan';
+/** Ključ je godina doznake */
+export type BravePlana = Record<string, BravaPlana>;
+
+async function provjeriPlan(godina: number, sumarije: readonly string[]) {
+  for (const s of new Set(sumarije)) {
+    const raw = await getById('postavke', postavkeDocId(BRAVE_DOC, s)).catch(() => null);
+    if ((raw?.godine as BravePlana | undefined)?.[String(godina)]) throw new ZakljucanPlanError(godina);
+  }
+}
+
+async function provjeriPlanOdjela(godina: number, ids: readonly string[]) {
+  if (!ids.length) return;
+  const trazeni = new Set(ids);
+  await provjeriPlan(godina, (await getAll('odjeli')).filter((o) => trazeni.has(o.id as string)).map(sumarijaOd));
+}
+
+/** Uživo: brave svih šumarija, ključ mape je šumarija */
+export function pratiBravePlanova(cb: (b: ReadonlyMap<string, BravePlana>) => void): () => void {
+  let unsub: (() => void) | null = null;
+  let stopped = false;
+  authReady().then(() => {
+    if (stopped) return;
+    unsub = onSnapshot(collection(db, 'postavke'), (snap) => {
+      cb(new Map(snap.docs
+        .filter((d) => d.id === BRAVE_DOC || d.id.startsWith(`${BRAVE_DOC}__`))
+        .map((d) => [d.id.slice(BRAVE_DOC.length + 2) || DEFAULT_SUMARIJA_ID, (d.data().godine as BravePlana | undefined) ?? {}])));
+    }, () => { /* bez mreže ostaje zadnje poznato stanje */ });
+  });
+  return () => { stopped = true; unsub?.(); };
+}
+
+/** Sva doznaka i vlake u opsegu, za poređenje s planom */
+export async function getRadUOdjelima(): Promise<RadUOdjelu[]> {
+  return (await queryUnosi([])).filter((u) => u.odjelId) as unknown as RadUOdjelu[];
+}
+
+/** Zapisuje konačno stanje svakog odjela i zaključava plan godine za aktivnu šumariju */
+export async function zakljuciPlan(godina: number, korisnikId: string): Promise<void> {
+  const sumarijaId = aktivniOpseg();
+  if (!sumarijaId) throw new Error('Plan se zaključava po šumariji');
+  await provjeriPlan(godina, [sumarijaId]);
+  const [odjeliRaw, users, rad] = await Promise.all([getAllFresh('odjeli'), getAllFresh('users'), getRadUOdjelima()]);
+  const odjeli = uOpsegu(odjeliRaw) as unknown as Odjel[];
+  const stara = staraRjesenja(users as unknown as Korisnik[]);
+  const ostvareno = ostvarenoPoPlanu(odjeli, rad);
+  await upisiPaket([
+    ...odjeli.flatMap((o) => {
+      const g = snimakZaArhivu(o, godina, ostvareno, stara);
+      return g ? [{ col: 'odjeli', id: o.id, data: poljaGodine(godina, g) }] : [];
+    }),
+    // brava zadnja: kod velike liste (više paketa) plan nije zaključan dok svi odjeli nisu zapisani
+    { col: 'postavke', id: postavkeDocId(BRAVE_DOC), spoji: true, data: { godine: { [godina]: { korisnikId, datum: localDateStr() } } } },
+  ]);
+}
+
+export async function otkljucajPlan(godina: number): Promise<void> {
+  if (!aktivniOpseg()) throw new Error('Plan se otključava po šumariji');
+  await setDocById('postavke', postavkeDocId(BRAVE_DOC), { godine: { [godina]: deleteField() } }, { merge: true });
 }
 
 // ── Zaključavanje prošlih mjeseci ─────────────────────────────────────────────

@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import type { Odjel } from "@/lib/types";
 import { parseDecimal, parseM3, fmtFiksno } from "@/lib/format";
 import Link from "next/link";
+import { porukaGreske } from "@/lib/zakljucavanje";
 import { useGodinaPlana } from "@/context/GodinaPlanaContext";
 import { godinaSjece, jeUPlanu, odjelZaGodinu } from "@/lib/plan-sjece";
 
@@ -123,7 +124,7 @@ export default function PlanPage() {
   const { session, loading } = useAuth();
   const router = useRouter();
   const [sviOdjeli, setSviOdjeli] = useState<Odjel[]>([]);
-  const { godina: year } = useGodinaPlana();
+  const { godina: year, odjelZakljucan } = useGodinaPlana();
   // izmjena važi samo za godinu u kojoj je otvorena
   const [edit, setEdit] = useState<{ id: string; godina: number } | null>(null);
   const editId = edit?.godina === year ? edit.id : null;
@@ -180,8 +181,8 @@ export default function PlanPage() {
       }, samoUPlanu ? undefined : povrsina);
       setEditId(null);
       loadOdjeli();
-    } catch {
-      setErr("Greška pri snimanju. Pokušaj ponovo.");
+    } catch (e) {
+      setErr(porukaGreske(e, "Greška pri snimanju. Pokušaj ponovo."));
     } finally {
       setSaving(false);
     }
@@ -407,7 +408,7 @@ export default function PlanPage() {
                               <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums", fontWeight: 700, color: o.real_lis ? "var(--lis)" : "var(--muted)" }}>{fmt(o.real_lis || 0)}</td>
                               <td className="grp-start"><Progress value={p} color={bojaNapretka(p)} /></td>
                               <td style={{ textAlign: "right" }}>
-                                <button className="btn-edit" onClick={() => startEdit(o)}>Uredi</button>
+                                {!odjelZakljucan(o) && <button className="btn-edit" onClick={() => startEdit(o)}>Uredi</button>}
                               </td>
                             </>
                           )}
