@@ -55,9 +55,10 @@ async function dohvatiApk(): Promise<ApkInfo | null> {
 async function azurirajAplikaciju() {
   try {
     const regs = (await navigator.serviceWorker?.getRegistrations?.()) ?? [];
-    await Promise.all(regs.map((r) => r.unregister()));
+    // domena je zajednička za više aplikacija: dira se samo service worker ove stranice i njen keš
+    await Promise.all(regs.filter((r) => window.location.href.startsWith(r.scope)).map((r) => r.unregister()));
     const kljucevi = await caches.keys();
-    await Promise.all(kljucevi.map((k) => caches.delete(k)));
+    await Promise.all(kljucevi.filter((k) => k.startsWith("ppnext-")).map((k) => caches.delete(k)));
   } catch { /* ako brisanje keša ne uspije, običan reload i dalje radi */ }
   window.location.reload();
 }

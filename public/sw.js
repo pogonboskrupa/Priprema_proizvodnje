@@ -3,10 +3,11 @@ const BASE = '/Priprema_proizvodnje';
 
 self.addEventListener('install', () => self.skipWaiting());
 
+// Domena je zajednička za više aplikacija: briše se samo vlastiti keš.
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('ppnext-') && k !== CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
